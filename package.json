@@ -1,0 +1,23 @@
+{
+  "name": "press-billing-saas",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:desktop": "pnpm --filter @press-billing/desktop dev",
+    "dev:api": "pnpm --filter @press-billing/api dev",
+    "dev:dashboard": "pnpm --filter @press-billing/web-dashboard dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
