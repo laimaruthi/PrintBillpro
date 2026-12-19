@@ -41,6 +41,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
+          tauriScript: pnpm tauri
           tagName: v__VERSION__
           releaseName: "PrintBill Pro v__VERSION__"
           releaseBody: "Download the Windows .exe (NSIS) or .msi installer below. Existing billing data and license keys are preserved across updates."
