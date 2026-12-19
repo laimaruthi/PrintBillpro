@@ -2,6 +2,7 @@ import { useState } from "react";
 import { isValidGstin, type PrintJobType } from "@press-billing/core";
 import {
   Activity,
+  ArrowRightLeft,
   Bell,
   Building2,
   CloudOff,
@@ -11,6 +12,7 @@ import {
   Eye,
   EyeOff,
   GitBranch,
+  Hash,
   KeyRound,
   Pencil,
   Plus,
@@ -36,7 +38,10 @@ import {
   type ActivatedLicense,
 } from "../store/license";
 import { playSoftBeep, sendDesktopNotification } from "../store/notifications";
+import { DOC_SERIES_META, previewDocumentNumber } from "../store/numbering";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
+import { DataMigrationPanel } from "./DataMigrationPanel";
+import type { MigrationPreviewResult } from "../store/migration";
 import { downloadJsonBackup, parseJsonBackup } from "../store/storage";
 import {
   APP_VERSION,
@@ -50,6 +55,8 @@ import type {
   AppRole,
   AutoBackupSettings,
   BankDetails,
+  DocumentSeriesConfig,
+  DocumentSeriesKey,
   InvoiceBranding,
   InvoiceTheme,
   LocalBranch,
@@ -64,6 +71,7 @@ const THEME_CARDS: { id: InvoiceTheme; title: string; desc: string }[] = [
   { id: "modern", title: "Modern", desc: "Bold colored banner header" },
   { id: "minimal", title: "Minimal", desc: "Clean airy monochrome lines" },
   { id: "accent", title: "Color Accent", desc: "Left stripe & tinted boxes" },
+  { id: "tally_box", title: "Tally Box (Press)", desc: "Exact boxed GST invoice + HSN table" },
 ];
 
 interface SyncSettingsViewProps {
@@ -92,7 +100,9 @@ interface SyncSettingsViewProps {
   onToggleUserActive: (userId: string) => void;
   onDeleteUser: (userId: string) => void;
   onRestoreBackup: (restored: LocalState) => void;
+  onApplyMigration: (result: MigrationPreviewResult) => void;
   onUpdateAutoBackup: (settings: AutoBackupSettings) => void;
+  onUpdateDocumentSeries: (series: Record<DocumentSeriesKey, DocumentSeriesConfig>) => void;
   onResetDemo: () => void;
 }
 
@@ -122,12 +132,14 @@ export function SyncSettingsView({
   onToggleUserActive,
   onDeleteUser,
   onRestoreBackup,
+  onApplyMigration,
   onUpdateAutoBackup,
+  onUpdateDocumentSeries,
   onResetDemo,
 }: SyncSettingsViewProps) {
   const notif = state.notificationSettings;
   const [activeTab, setActiveTab] = useState<
-    "sync" | "company" | "notifications" | "branches" | "staff" | "license" | "updates" | "audit"
+    "sync" | "company" | "series" | "migration" | "notifications" | "branches" | "staff" | "license" | "updates" | "audit"
   >("sync");
   const [updaterSettings, setUpdaterSettings] = useState<UpdaterSettings>(() => loadUpdaterSettings());
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -149,6 +161,7 @@ export function SyncSettingsView({
   const [brCity, setBrCity] = useState("");
   const [brState, setBrState] = useState(state.company.state_code);
   const [brGstin, setBrGstin] = useState(state.company.gstin ?? "");
+  const [brError, setBrError] = useState<string | null>(null);
   const [newUserBranchId, setNewUserBranchId] = useState(state.branches[0]?.id ?? "");
 
   function patchNotif(patch: Partial<NotificationSettings>) {
@@ -237,6 +250,14 @@ export function SyncSettingsView({
           <button type="button" className={`tab ${activeTab === "company" ? "active" : ""}`} onClick={() => setActiveTab("company")}>
             <Building2 size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
             Company & GST
+          </button>
+          <button type="button" className={`tab ${activeTab === "series" ? "active" : ""}`} onClick={() => setActiveTab("series")}>
+            <Hash size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
+            Bill Series ({DOC_SERIES_META.length})
+          </button>
+          <button type="button" className={`tab ${activeTab === "migration" ? "active" : ""}`} onClick={() => setActiveTab("migration")}>
+            <ArrowRightLeft size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
+            Migration
           </button>
           <button type="button" className={`tab ${activeTab === "notifications" ? "active" : ""}`} onClick={() => setActiveTab("notifications")}>
             <Bell size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
@@ -680,6 +701,20 @@ export function SyncSettingsView({
                 Show logo on bill
               </label>
             </div>
+            <div style={{ marginTop: 8, fontSize: 12, color: "var(--text-subtle)", display: "flex", alignItems: "center", gap: 10 }}>
+              {state.invoiceBranding.logoDataUrl ? (
+                <>
+                  <img
+                    src={state.invoiceBranding.logoDataUrl}
+                    alt="Company Logo Preview"
+                    style={{ maxHeight: 44, maxWidth: 96, objectFit: "contain", border: "1px solid var(--border)", borderRadius: 6, padding: 3, background: "#fff" }}
+                  />
+                  <span>Custom company logo uploaded — prints on all GST bills.</span>
+                </>
+              ) : (
+                <span>No company logo uploaded — bill header logo area stays empty (app logo will never print on your bills).</span>
+              )}
+            </div>
             <div className="toolbar" style={{ marginTop: 12, gap: 10 }}>
               <label className="btn btn-sm" style={{ cursor: "pointer" }}>
                 <Upload size={14} /> Upload Signature
@@ -781,6 +816,155 @@ export function SyncSettingsView({
       </form>
       )}
 
+      {activeTab === "series" && (
+        <div key="tab-series" className="card view-enter">
+          <div className="card-header">
+            <div>
+              <h2>Document Numbering & GST Bill Series</h2>
+              <div style={{ fontSize: 12.5, color: "var(--text-subtle)", marginTop: 2 }}>
+                Separate uninterrupted counters per document type (Rule 46/53/55 GST compliant, max 16 chars) with automatic April 1 Financial Year reset.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() =>
+                setConfirmDialog({
+                  title: "Reset All Counters to #1?",
+                  message: "Use this only when starting a new Financial Year (April 1) or fresh bill book. Existing invoices keep their numbers.",
+                  confirmLabel: "Reset Counters",
+                  tone: "danger",
+                  onConfirm: () => {
+                    const next = { ...state.documentSeries };
+                    for (const meta of DOC_SERIES_META) {
+                      next[meta.key] = { ...next[meta.key], nextSeq: 1 };
+                    }
+                    onUpdateDocumentSeries(next);
+                  },
+                })
+              }
+            >
+              <RotateCcw size={13} /> Reset All to 1
+            </button>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Document Type</th>
+                  <th>Prefix</th>
+                  <th className="num">Next #</th>
+                  <th>Digits</th>
+                  <th>Sep</th>
+                  <th>Branch</th>
+                  <th>Device</th>
+                  <th>FY Auto-Reset</th>
+                  <th>Next Preview</th>
+                </tr>
+              </thead>
+              <tbody>
+                {DOC_SERIES_META.map((meta) => {
+                  const cfg = state.documentSeries[meta.key];
+                  const prev = previewDocumentNumber(cfg, state.branchCode, state.device.device_code);
+                  const patch = (partial: Partial<DocumentSeriesConfig>) =>
+                    onUpdateDocumentSeries({
+                      ...state.documentSeries,
+                      [meta.key]: { ...cfg, ...partial },
+                    });
+                  return (
+                    <tr key={meta.key}>
+                      <td>
+                        <strong>{meta.label}</strong>
+                        <div style={{ fontSize: 11, color: "var(--text-subtle)" }}>
+                          {meta.category} • FY {prev.fyCode}
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          className="input mono"
+                          style={{ width: 78, padding: "4px 6px", fontSize: 12 }}
+                          maxLength={5}
+                          value={cfg.prefix}
+                          onChange={(e) => patch({ prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })}
+                        />
+                      </td>
+                      <td className="num">
+                        <input
+                          className="input mono"
+                          style={{ width: 72, padding: "4px 6px", fontSize: 12, textAlign: "right" }}
+                          type="number"
+                          min="1"
+                          value={cfg.nextSeq}
+                          onChange={(e) => patch({ nextSeq: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                        />
+                      </td>
+                      <td>
+                        <select
+                          className="select"
+                          style={{ width: 58, padding: "4px 4px", fontSize: 12 }}
+                          value={String(cfg.padLength)}
+                          onChange={(e) => patch({ padLength: Number(e.target.value) })}
+                        >
+                          <option value="3">3</option>
+                          <option value="4">4</option>
+                          <option value="5">5</option>
+                          <option value="6">6</option>
+                        </select>
+                      </td>
+                      <td>
+                        <select
+                          className="select mono"
+                          style={{ width: 48, padding: "4px 4px", fontSize: 12 }}
+                          value={cfg.separator}
+                          onChange={(e) => patch({ separator: e.target.value as "/" | "-" })}
+                        >
+                          <option value="/">/</option>
+                          <option value="-">-</option>
+                        </select>
+                      </td>
+                      <td style={{ textAlign: "center" }}>
+                        <input type="checkbox" checked={cfg.includeBranch} onChange={(e) => patch({ includeBranch: e.target.checked })} />
+                      </td>
+                      <td style={{ textAlign: "center" }}>
+                        <input type="checkbox" checked={cfg.includeDevice} onChange={(e) => patch({ includeDevice: e.target.checked })} />
+                      </td>
+                      <td style={{ textAlign: "center" }}>
+                        <input type="checkbox" checked={cfg.autoResetFy} onChange={(e) => patch({ autoResetFy: e.target.checked })} />
+                      </td>
+                      <td>
+                        <div className="mono nowrap" style={{ fontWeight: 700, fontSize: 12.5 }}>{prev.value}</div>
+                        <span
+                          className={`badge ${
+                            meta.isGstStrict && !prev.withinGstLimit ? "badge-red" : "badge-green"
+                          }`}
+                          style={{ marginTop: 2, fontSize: 10, padding: "1px 6px" }}
+                        >
+                          {prev.length}/16 {meta.isGstStrict && !prev.withinGstLimit ? "TOO LONG" : "OK"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="field-hint" style={{ marginTop: 10 }}>
+            <strong>GST Rule:</strong> Tax Invoice, Bill of Supply, Delivery Challan, Credit Note, and Debit Note must stay within <strong>16 characters</strong>. If migrating mid-year from Tally/Vyapar, set <em>Next #</em> to your next bill number.
+          </p>
+        </div>
+      )}
+
+      {activeTab === "migration" && (
+        <div key="tab-migration" className="view-enter">
+          <DataMigrationPanel
+            state={state}
+            onApplyMigration={onApplyMigration}
+            onRestoreBackup={onRestoreBackup}
+          />
+        </div>
+      )}
+
       {activeTab === "notifications" && (
       <div key="tab-notifications" className="card view-enter">
         <div className="card-header">
@@ -816,20 +1000,22 @@ export function SyncSettingsView({
                 Alert before a press job card reaches its due date
               </div>
             </div>
-            <div className="toolbar" style={{ gap: 10 }}>
-              <select
-                className="select"
-                style={{ width: 145, padding: "5px 8px", fontSize: 12.5 }}
+            <div className="toolbar" style={{ gap: 8 }}>
+              <input
+                className="input mono"
+                type="number"
+                min="0"
+                max="365"
+                list="pbp-due-days"
                 disabled={!notif.jobDueEnabled}
-                value={String(notif.jobDueDaysBefore)}
-                onChange={(e) => patchNotif({ jobDueDaysBefore: Number(e.target.value) })}
-              >
-                <option value="1">1 day before</option>
-                <option value="2">2 days before</option>
-                <option value="3">3 days before</option>
-                <option value="5">5 days before</option>
-                <option value="7">7 days before</option>
-              </select>
+                value={notif.jobDueDaysBefore}
+                onChange={(e) => patchNotif({ jobDueDaysBefore: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                style={{ width: 72, padding: "5px 8px", fontSize: 12.5, textAlign: "right" }}
+              />
+              <span style={{ fontSize: 12, color: "var(--text-subtle)" }}>days before</span>
+              <datalist id="pbp-due-days">
+                <option value="1" /><option value="2" /><option value="3" /><option value="5" /><option value="7" /><option value="14" />
+              </datalist>
               <input
                 type="checkbox"
                 checked={notif.jobDueEnabled}
@@ -873,19 +1059,23 @@ export function SyncSettingsView({
                 Alert when finalized GST bills remain unpaid past credit days
               </div>
             </div>
-            <div className="toolbar" style={{ gap: 10 }}>
-              <select
-                className="select"
-                style={{ width: 135, padding: "5px 8px", fontSize: 12.5 }}
+            <div className="toolbar" style={{ gap: 8 }}>
+              <span style={{ fontSize: 12, color: "var(--text-subtle)" }}>After</span>
+              <input
+                className="input mono"
+                type="number"
+                min="1"
+                max="365"
+                list="pbp-overdue-days"
                 disabled={!notif.overduePaymentEnabled}
-                value={String(notif.overduePaymentDays)}
-                onChange={(e) => patchNotif({ overduePaymentDays: Number(e.target.value) })}
-              >
-                <option value="7">After 7 days</option>
-                <option value="15">After 15 days</option>
-                <option value="30">After 30 days</option>
-                <option value="45">After 45 days</option>
-              </select>
+                value={notif.overduePaymentDays}
+                onChange={(e) => patchNotif({ overduePaymentDays: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                style={{ width: 72, padding: "5px 8px", fontSize: 12.5, textAlign: "right" }}
+              />
+              <span style={{ fontSize: 12, color: "var(--text-subtle)" }}>days</span>
+              <datalist id="pbp-overdue-days">
+                <option value="7" /><option value="15" /><option value="30" /><option value="45" /><option value="60" /><option value="90" />
+              </datalist>
               <input
                 type="checkbox"
                 checked={notif.overduePaymentEnabled}
@@ -901,18 +1091,22 @@ export function SyncSettingsView({
                 Remind staff when offline changes are waiting to sync to cloud
               </div>
             </div>
-            <div className="toolbar" style={{ gap: 10 }}>
-              <select
-                className="select"
-                style={{ width: 135, padding: "5px 8px", fontSize: 12.5 }}
+            <div className="toolbar" style={{ gap: 8 }}>
+              <input
+                className="input mono"
+                type="number"
+                min="1"
+                max="500"
+                list="pbp-sync-threshold"
                 disabled={!notif.syncPendingEnabled}
-                value={String(notif.syncPendingThreshold)}
-                onChange={(e) => patchNotif({ syncPendingThreshold: Number(e.target.value) })}
-              >
-                <option value="1">1+ pending</option>
-                <option value="5">5+ pending</option>
-                <option value="10">10+ pending</option>
-              </select>
+                value={notif.syncPendingThreshold}
+                onChange={(e) => patchNotif({ syncPendingThreshold: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                style={{ width: 72, padding: "5px 8px", fontSize: 12.5, textAlign: "right" }}
+              />
+              <span style={{ fontSize: 12, color: "var(--text-subtle)" }}>+ pending</span>
+              <datalist id="pbp-sync-threshold">
+                <option value="1" /><option value="5" /><option value="10" /><option value="25" /><option value="50" />
+              </datalist>
               <input
                 type="checkbox"
                 checked={notif.syncPendingEnabled}
@@ -970,6 +1164,7 @@ export function SyncSettingsView({
               setBrCity("");
               setBrState(state.company.state_code);
               setBrGstin(state.company.gstin ?? "");
+              setBrError(null);
               setShowAddBranchModal(true);
             }}
           >
@@ -1186,8 +1381,15 @@ export function SyncSettingsView({
             onSubmit={(e) => {
               e.preventDefault();
               const code = brCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
-              if (!code || !brName.trim() || !brCity.trim()) return;
-              if (!editingBranch && state.branches.some((x) => x.code === code)) return;
+              if (!code || !brName.trim() || !brCity.trim()) {
+                setBrError("Branch code, name, and city are required.");
+                return;
+              }
+              if (state.branches.some((x) => x.code === code && x.id !== editingBranch?.id)) {
+                setBrError(`Branch code "${code}" already exists — choose a different code.`);
+                return;
+              }
+              setBrError(null);
               if (editingBranch) {
                 onUpdateBranch({
                   ...editingBranch,
@@ -1219,11 +1421,16 @@ export function SyncSettingsView({
                 <GitBranch size={18} style={{ color: "var(--primary)" }} />
                 <h3>{editingBranch ? `Edit Branch — ${editingBranch.code}` : "Add New Press Branch"}</h3>
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => setShowAddBranchModal(false)}>
+              <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setShowAddBranchModal(false)}>
                 <X size={15} />
               </button>
             </div>
             <div className="modal-body">
+              {brError && (
+                <div className="badge badge-red shake" style={{ width: "100%", padding: "8px 12px", borderRadius: 8, justifyContent: "center" }}>
+                  {brError}
+                </div>
+              )}
               <div className="form-grid">
                 <div className="field">
                   <label>Branch Code (2–3 chars) *</label>
@@ -1316,7 +1523,7 @@ export function SyncSettingsView({
                 <UserPlus size={18} style={{ color: "var(--primary)" }} />
                 <h3>{editingUser ? `Edit User / Reset Password — ${editingUser.username}` : "Add Staff / Admin Account"}</h3>
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => setShowAddUserModal(false)}>
+              <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setShowAddUserModal(false)}>
                 <X size={15} />
               </button>
             </div>

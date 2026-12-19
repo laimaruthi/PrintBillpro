@@ -14,6 +14,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
 import { getDeliveryMeta, getJobAdvancePaid } from "../store/helpers";
+import { getNextNumberFromState } from "../store/numbering";
 import { tr } from "../store/i18n";
 import { DEMO_IDS } from "../store/seed";
 import type { JobActualCost, LocalJobFile, LocalState } from "../store/types";
@@ -244,13 +245,13 @@ export function JobsView({
         sync_status: "pending",
       });
     } else {
-      const fyCode = getIndianFinancialYear(new Date());
+      const jobNumber = getNextNumberFromState(state, saveAsEstimate ? "quotation" : "job");
       const job: Job = {
         id: newUuid(),
         company_id: state.company.id,
         branch_id: state.device.branch_id,
         customer_id: customerId,
-        job_number: formatJobNumber(fyCode, state.nextJobSeq),
+        job_number: jobNumber,
         title: title.trim(),
         job_type: jobType,
         status: saveAsEstimate ? "estimate" : "approved",
@@ -541,10 +542,11 @@ export function JobsView({
       </div>
 
       {deliveryJob && (
-        <div className="modal-backdrop">
+        <div className="modal-backdrop" onClick={() => setDeliveryJob(null)}>
           <form
             className="modal"
             style={{ maxWidth: 460 }}
+            onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               const qty = Math.max(0, Math.min(deliveryJob.quantity, Number(deliveryQtyInput) || 0));
@@ -614,8 +616,8 @@ export function JobsView({
       )}
 
       {showNewModal && (
-        <div className="modal-backdrop">
-          <form className="modal wide" onSubmit={handleSaveJob}>
+        <div className="modal-backdrop" onClick={() => { setEditingJob(null); onSetShowNewModal(false); }}>
+          <form className="modal wide" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveJob}>
             <div className="modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Calculator size={18} />
@@ -900,8 +902,8 @@ export function JobsView({
       )}
 
       {filesJob && (
-        <div className="modal-backdrop">
-          <div className="modal">
+        <div className="modal-backdrop" onClick={() => setFilesJob(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Artwork & Proof Files — {filesJob.job_number}</h3>
               <button type="button" className="btn btn-sm" onClick={() => setFilesJob(null)}>
@@ -1023,7 +1025,7 @@ export function JobsView({
                           style={{
                             fontSize: 11,
                             color: "var(--text-subtle)",
-                            background: "#fff",
+                            background: "var(--surface)",
                             border: "1px solid var(--border)",
                             borderRadius: 6,
                             padding: "6px 9px",
@@ -1046,8 +1048,8 @@ export function JobsView({
       )}
 
       {qrJob && (
-        <div className="modal-backdrop">
-          <div className="modal" style={{ maxWidth: 420 }}>
+        <div className="modal-backdrop" onClick={() => setQrJob(null)}>
+          <div className="modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header no-print">
               <h3>Shop-Floor Job Ticket QR</h3>
               <button type="button" className="btn btn-sm" onClick={() => setQrJob(null)}>
@@ -1093,8 +1095,8 @@ export function JobsView({
           `Hello ${cust?.name ?? ""},\n\n*Quotation / Estimate* from ${state.company.legal_name}\nRef: ${quoteJob.job_number}\nJob: ${quoteJob.title}\nQty: ${quoteJob.quantity.toLocaleString("en-IN")}\nEstimate: ${formatInr(quoteJob.estimated_amount)} + 18% GST (${formatInr(gstEst)})\n*Total Est.: ${formatInr(grandEst)}*\n\nPlease confirm to start printing!`,
         );
         return (
-          <div className="modal-backdrop">
-            <div className="modal wide">
+          <div className="modal-backdrop" onClick={() => setQuoteJob(null)}>
+            <div className="modal wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Quotation / Estimate — {quoteJob.job_number}</h3>
                 <button type="button" className="btn btn-sm" onClick={() => setQuoteJob(null)}>
@@ -1205,10 +1207,11 @@ export function JobsView({
         const profit = costJob.estimated_amount - totalCost;
         const marginPct = costJob.estimated_amount > 0 ? Math.round((profit / costJob.estimated_amount) * 100) : 0;
         return (
-          <div className="modal-backdrop">
+          <div className="modal-backdrop" onClick={() => setCostJob(null)}>
             <form
               className="modal"
               style={{ maxWidth: 480 }}
+              onClick={(e) => e.stopPropagation()}
               onSubmit={(e) => {
                 e.preventDefault();
                 onSaveJobActualCost(costJob.id, {

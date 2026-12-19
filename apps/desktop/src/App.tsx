@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   calculateInvoiceTotals,
   formatInvoiceNumber,
@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   ClipboardList,
   CloudCog,
+  Factory,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -34,6 +35,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AccountingView } from "./components/AccountingView";
+import { AutoPressView } from "./components/AutoPressView";
 import { BrandLogo } from "./components/BrandLogo";
 import { CustomersView } from "./components/CustomersView";
 import { DashboardView } from "./components/DashboardView";
@@ -54,14 +56,19 @@ import {
 import { LANGUAGE_OPTIONS, tr, type AppLanguage, type TranslationPack } from "./store/i18n";
 import { PLAN_META, type ActivatedLicense } from "./store/license";
 import { computeActiveNotifications, playSoftBeep } from "./store/notifications";
+import type { MigrationPreviewResult } from "./store/migration";
 import { downloadJsonBackup, loadLocalState, resetLocalState, saveLocalState } from "./store/storage";
+import { advanceSeriesMap, getNextNumberFromState } from "./store/numbering";
 import { pushAndPullSync } from "./store/syncClient";
 import { checkGitHubRelease, loadUpdaterSettings, saveUpdaterSettings } from "./store/updater";
 import type {
   AttendanceRecord,
   AutoBackupSettings,
+  AutoPressData,
   BankDetails,
   ChequeStatus,
+  DocumentSeriesConfig,
+  DocumentSeriesKey,
   ExpenseRecord,
   InvoiceBranding,
   InvoiceExtraMeta,
@@ -76,6 +83,7 @@ import type {
   LocalUser,
   NavSection,
   NotificationSettings,
+  OutwardDispatchDc,
   PayrollRun,
   PurchaseOrder,
   RateCardItem,
@@ -87,6 +95,7 @@ import type {
 const NAV_ITEMS: { id: NavSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "invoices", label: "GST Invoices", icon: FileText },
+  { id: "auto_press", label: "Auto Press & Job Work", icon: Factory },
   { id: "jobs", label: "Job Cards & Est.", icon: ClipboardList },
   { id: "customers", label: "Customers", icon: Users },
   { id: "payments", label: "Payments & Ledger", icon: Wallet },
@@ -104,6 +113,10 @@ const HEADER_META: Record<NavSection, { title: string; subtitle: string }> = {
   invoices: {
     title: "GST Tax Invoices",
     subtitle: "Tax Invoices, Delivery Challans, Credit Notes, UPI QR, and WhatsApp share",
+  },
+  auto_press: {
+    title: "Automobile & Metal Press Job Work",
+    subtitle: "Part Master, Inward Material DC, Die Register, Scrap Log, Multi-DC → GST Bill & ITC-04",
   },
   jobs: {
     title: "Job Cards & Estimator",
@@ -138,6 +151,7 @@ const HEADER_META: Record<NavSection, { title: string; subtitle: string }> = {
 const NAV_KEYS: Record<NavSection, keyof TranslationPack> = {
   dashboard: "nav_dashboard",
   invoices: "nav_invoices",
+  auto_press: "nav_auto_press",
   jobs: "nav_jobs",
   customers: "nav_customers",
   payments: "nav_payments",
@@ -150,6 +164,7 @@ const NAV_KEYS: Record<NavSection, keyof TranslationPack> = {
 const TITLE_KEYS: Record<NavSection, { title: keyof TranslationPack; sub: keyof TranslationPack }> = {
   dashboard: { title: "title_dashboard", sub: "sub_dashboard" },
   invoices: { title: "title_invoices", sub: "sub_invoices" },
+  auto_press: { title: "title_auto_press", sub: "sub_auto_press" },
   jobs: { title: "title_jobs", sub: "sub_jobs" },
   customers: { title: "title_customers", sub: "sub_customers" },
   payments: { title: "title_payments", sub: "sub_payments" },
@@ -171,11 +186,31 @@ export function App() {
     setPopup({ ...data, id: newUuid() });
   }
   const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const notifWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showNotifMenu) return;
+    function handleOutside(e: MouseEvent) {
+      if (notifWrapRef.current && !notifWrapRef.current.contains(e.target as Node)) {
+        setShowNotifMenu(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setShowNotifMenu(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [showNotifMenu]);
   const [showNewJobModal, setShowNewJobModal] = useState(false);
   const [showNewInvoiceModal, setShowNewInvoiceModal] = useState(false);
   const [prefillJob, setPrefillJob] = useState<Job | null>(null);
   const [prefillDocType, setPrefillDocType] = useState<Invoice["doc_type"] | undefined>(undefined);
   const [prefillRefInvoiceId, setPrefillRefInvoiceId] = useState<string | null>(null);
+  const [externalEditInvoice, setExternalEditInvoice] = useState<Invoice | null>(null);
   const [previewInvoiceId, setPreviewInvoiceId] = useState<string | null>(null);
   const [adminBranchFilter, setAdminBranchFilter] = useState<"ALL" | string>("ALL");
 
@@ -413,6 +448,40 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function handleApplyMigration(result: MigrationPreviewResult) {
+    const total =
+      result.customers.length +
+      result.vendors.length +
+      result.rateCard.length +
+      result.materials.length +
+      result.expenses.length;
+    setState((prev) => ({
+      ...prev,
+      customers: [...result.customers, ...prev.customers],
+      vendors: [...result.vendors, ...prev.vendors],
+      rateCard: [...result.rateCard, ...prev.rateCard],
+      materials: [...result.materials, ...prev.materials],
+      expenses: [...result.expenses, ...prev.expenses],
+      outbox: [
+        ...result.customers.map((c) => makeOutboxEntry("customers", c.id, `Migrated Customer: ${c.name}`)),
+        ...result.materials.map((m) => makeOutboxEntry("materials", m.id, `Migrated Stock: ${m.name}`)),
+        ...result.expenses.map((e) => makeOutboxEntry("expenses", e.id, `Migrated Expense: ${e.vendor_name} ₹${e.amount}`)),
+        ...prev.outbox,
+      ],
+      auditLogs: addAudit(
+        prev,
+        "DATA_MIGRATED",
+        `Migrated from ${result.detectedFormat} (${result.fileName}): ${result.customers.length} customers, ${result.vendors.length} vendors, ${result.materials.length} stock, ${result.rateCard.length} rate card, ${result.expenses.length} expenses (${result.skippedDuplicates} duplicates skipped)`,
+      ),
+    }));
+    showPopup({
+      badge: result.detectedFormat,
+      title: `${total} Record(s) Migrated!`,
+      subtitle: `${result.skippedDuplicates} duplicate(s) safely skipped`,
+      tone: "success",
+    });
+  }
+
   function handleRestoreBackup(restored: LocalState) {
     setState({
       ...restored,
@@ -580,12 +649,7 @@ export function App() {
     if (!customer) return;
     const now = new Date();
     const fyCode = getIndianFinancialYear(now);
-    const invNo = formatInvoiceNumber({
-      branchCode: state.branchCode,
-      deviceCode: state.device.device_code,
-      fyCode,
-      sequence: state.nextInvoiceSeq,
-    });
+    const invNo = getNextNumberFromState(state, "tax_invoice", now);
     const calc = calculateInvoiceTotals({
       sellerStateCode: state.company.state_code,
       placeOfSupply: customer.state_code,
@@ -664,6 +728,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       nextInvoiceSeq: prev.nextInvoiceSeq + 1,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "tax_invoice", now),
       invoices: [invoice, ...prev.invoices],
       recurringInvoices: prev.recurringInvoices.map((r) =>
         r.id === rec.id
@@ -747,9 +812,11 @@ export function App() {
   }
 
   function handleAddJob(job: Job) {
+    const seriesKey: DocumentSeriesKey = job.status === "estimate" ? "quotation" : "job";
     setState((prev) => ({
       ...prev,
       nextJobSeq: prev.nextJobSeq + 1,
+      documentSeries: advanceSeriesMap(prev.documentSeries, seriesKey),
       jobs: [job, ...prev.jobs],
       outbox: [
         makeOutboxEntry("jobs", job.id, `Job ${job.job_number}: ${job.title}`),
@@ -791,9 +858,11 @@ export function App() {
   }
 
   function handleCreateInvoice(invoice: Invoice, extra?: InvoiceExtraMeta) {
+    const seriesKey: DocumentSeriesKey = invoice.doc_type;
     setState((prev) => ({
       ...prev,
       nextInvoiceSeq: prev.nextInvoiceSeq + 1,
+      documentSeries: advanceSeriesMap(prev.documentSeries, seriesKey),
       invoices: [invoice, ...prev.invoices],
       invoiceExtras: extra ? { ...prev.invoiceExtras, [invoice.id]: extra } : prev.invoiceExtras,
       outbox: [
@@ -816,6 +885,25 @@ export function App() {
             : "GST Invoice Created!",
       subtitle: `${invoice.invoice_number} • ₹${invoice.total_amount.toLocaleString("en-IN")}`,
       tone: invoice.doc_type === "credit_note" ? "amber" : "success",
+    });
+  }
+
+  function handleUpdateInvoice(invoice: Invoice, extra?: InvoiceExtraMeta) {
+    setState((prev) => ({
+      ...prev,
+      invoices: prev.invoices.map((i) => (i.id === invoice.id ? invoice : i)),
+      invoiceExtras: extra ? { ...prev.invoiceExtras, [invoice.id]: extra } : prev.invoiceExtras,
+      outbox: [
+        makeOutboxEntry("invoices", invoice.id, `Updated ${invoice.invoice_number} (₹${invoice.total_amount})`),
+        ...prev.outbox,
+      ],
+      auditLogs: addAudit(prev, "INVOICE_UPDATED", `Edited ${invoice.invoice_number} → ₹${invoice.total_amount}`),
+    }));
+    showPopup({
+      badge: "Invoice Updated",
+      title: "Bill Updated!",
+      subtitle: `${invoice.invoice_number} • ₹${invoice.total_amount.toLocaleString("en-IN")}`,
+      tone: "indigo",
     });
   }
 
@@ -888,8 +976,11 @@ export function App() {
         ]
       : [];
 
+    const rcpNo = getNextNumberFromState(state, "payment_receipt");
     setState((prev) => ({
       ...prev,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "payment_receipt"),
+      receiptNumbers: { ...prev.receiptNumbers, [payment.id]: rcpNo },
       payments: [payment, ...prev.payments],
       allocations: [...newAllocations, ...prev.allocations],
       chequeStatuses:
@@ -1108,10 +1199,13 @@ export function App() {
 
   function handleAddVendorPayment(payment: VendorPayment) {
     const vName = state.vendors.find((v) => v.id === payment.vendor_id)?.name ?? "Vendor";
+    const pvNo = getNextNumberFromState(state, "vendor_payment");
     setState((prev) => ({
       ...prev,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "vendor_payment"),
+      vendorPaymentNumbers: { ...prev.vendorPaymentNumbers, [payment.id]: pvNo },
       vendorPayments: [payment, ...prev.vendorPayments],
-      auditLogs: addAudit(prev, "VENDOR_PAID", `Paid ₹${payment.amount} to ${vName} (${payment.mode.toUpperCase()})`),
+      auditLogs: addAudit(prev, "VENDOR_PAID", `${pvNo}: Paid ₹${payment.amount} to ${vName} (${payment.mode.toUpperCase()})`),
     }));
     showPopup({
       badge: "Vendor Payment",
@@ -1125,6 +1219,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       nextPoSeq: prev.nextPoSeq + 1,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "purchase_order"),
       purchaseOrders: [po, ...prev.purchaseOrders],
       auditLogs: addAudit(prev, "PO_CREATED", `Created ${po.po_number} (₹${po.total_amount})`),
     }));
@@ -1169,8 +1264,12 @@ export function App() {
   }
 
   function handleAddExpense(exp: ExpenseRecord) {
+    const usedAutoRef = exp.bill_no.startsWith(state.documentSeries.expense_bill.prefix);
     setState((prev) => ({
       ...prev,
+      documentSeries: usedAutoRef
+        ? advanceSeriesMap(prev.documentSeries, "expense_bill")
+        : prev.documentSeries,
       expenses: [exp, ...prev.expenses],
       outbox: [makeOutboxEntry("expenses", exp.id, `Expense ₹${exp.amount} (${exp.vendor_name})`), ...prev.outbox],
       auditLogs: addAudit(prev, "EXPENSE_RECORDED", `₹${exp.amount} to ${exp.vendor_name} (${exp.category})`),
@@ -1321,6 +1420,7 @@ export function App() {
   function handleAddVoucher(voucher: JournalEntry) {
     setState((prev) => ({
       ...prev,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "voucher"),
       vouchers: [voucher, ...prev.vouchers],
       outbox: [makeOutboxEntry("vouchers", voucher.id, `Voucher ${voucher.voucherNumber}`), ...prev.outbox],
       auditLogs: addAudit(prev, "VOUCHER_POSTED", `${voucher.voucherType.toUpperCase()} ${voucher.voucherNumber}`),
@@ -1739,6 +1839,158 @@ export function App() {
     setToast("Company GST & UPI Bank profile updated.");
   }
 
+  function handleUpdateAutoPress(next: AutoPressData, auditAction: string, auditDetail: string) {
+    setState((prev) => ({
+      ...prev,
+      autoPress: next,
+      auditLogs: addAudit(prev, auditAction, auditDetail),
+    }));
+  }
+
+  function handleConsolidateDcsToInvoice(dcs: OutwardDispatchDc[]) {
+    if (dcs.length === 0) return;
+    const customer = state.customers.find((c) => c.id === dcs[0]!.customer_id);
+    if (!customer) return;
+
+    const merged = new Map<
+      string,
+      { description: string; hsnSacCode: string; unit: string; quantity: number; unitPrice: number; gstRatePercent: number }
+    >();
+    for (const dc of dcs) {
+      for (const it of dc.items) {
+        const key = `${it.description}|${it.rate}|${it.gst_rate_percent}`;
+        const prev = merged.get(key);
+        if (prev) {
+          prev.quantity += it.qty;
+        } else {
+          merged.set(key, {
+            description: it.description,
+            hsnSacCode: it.hsn_sac_code || "9988",
+            unit: "PCS",
+            quantity: it.qty,
+            unitPrice: it.rate,
+            gstRatePercent: it.gst_rate_percent,
+          });
+        }
+      }
+    }
+    const lineInputs = Array.from(merged.values());
+    const now = new Date();
+    const fyCode = getIndianFinancialYear(now);
+    const invNo = getNextNumberFromState(state, "tax_invoice", now);
+    const calc = calculateInvoiceTotals({
+      sellerStateCode: state.company.state_code,
+      placeOfSupply: customer.state_code,
+      applyRoundOff: true,
+      items: lineInputs.map((l) => ({
+        hsnSacCode: l.hsnSacCode,
+        unit: l.unit,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        discountAmount: 0,
+        gstRatePercent: l.gstRatePercent,
+      })),
+    });
+    const invoiceId = newUuid();
+    const isoNow = now.toISOString();
+    const dcNos = dcs.map((d) => d.dc_no).join(", ");
+    const poNos = Array.from(new Set(dcs.map((d) => d.po_no).filter(Boolean))).join(", ");
+    const invoice: Invoice = {
+      id: invoiceId,
+      company_id: state.company.id,
+      branch_id: state.device.branch_id,
+      device_id: state.device.id,
+      customer_id: customer.id,
+      doc_type: "tax_invoice",
+      status: "finalized",
+      fy_code: fyCode,
+      invoice_number: invNo,
+      invoice_date: isoNow,
+      place_of_supply: customer.state_code,
+      customer_gstin_snapshot: customer.gstin,
+      reference_invoice_id: null,
+      taxable_amount: calc.taxableAmount,
+      cgst_amount: calc.cgstAmount,
+      sgst_amount: calc.sgstAmount,
+      igst_amount: calc.igstAmount,
+      round_off: calc.roundOff,
+      total_amount: calc.grandTotal,
+      advance_applied: 0,
+      delivery_status: "delivered",
+      pdf_storage_key: null,
+      notes: `Consolidated against Outward DC(s): ${dcNos}`,
+      created_by_user_id: state.currentUserId ?? state.users[0]!.id,
+      created_at: isoNow,
+      updated_at: isoNow,
+      is_deleted: false,
+      deleted_at: null,
+      server_seq: null,
+      sync_status: "pending",
+      items: lineInputs.map((l, idx) => {
+        const res = calc.lines[idx]!;
+        return {
+          id: newUuid(),
+          company_id: state.company.id,
+          invoice_id: invoiceId,
+          job_id: null,
+          description: l.description,
+          hsn_sac_code: res.hsnSacCode,
+          unit: res.unit,
+          quantity: res.quantity,
+          unit_price: l.unitPrice,
+          discount_amount: 0,
+          taxable_amount: res.taxableAmount,
+          gst_rate_percent: res.gstRatePercent,
+          cgst_amount: res.cgstAmount,
+          sgst_amount: res.sgstAmount,
+          igst_amount: res.igstAmount,
+          line_total: res.lineTotal,
+        };
+      }),
+    };
+    const dcIdSet = new Set(dcs.map((d) => d.id));
+    setState((prev) => ({
+      ...prev,
+      nextInvoiceSeq: prev.nextInvoiceSeq + 1,
+      documentSeries: advanceSeriesMap(prev.documentSeries, "tax_invoice", now),
+      invoices: [invoice, ...prev.invoices],
+      invoiceExtras: {
+        ...prev.invoiceExtras,
+        [invoiceId]: {
+          po_number: poNos || undefined,
+          transport_name: dcNos,
+        },
+      },
+      autoPress: {
+        ...prev.autoPress,
+        outwardDcs: prev.autoPress.outwardDcs.map((dc) =>
+          dcIdSet.has(dc.id) ? { ...dc, status: "billed", billed_invoice_no: invNo } : dc,
+        ),
+      },
+      outbox: [
+        makeOutboxEntry("invoices", invoiceId, `Consolidated ${invNo} from ${dcs.length} DC(s)`),
+        ...prev.outbox,
+      ],
+      auditLogs: addAudit(prev, "DC_CONSOLIDATED_TO_BILL", `Created ${invNo} from DCs: ${dcNos}`),
+    }));
+    setPreviewInvoiceId(invoiceId);
+    showPopup({
+      badge: `${dcs.length} DC(s) Merged`,
+      title: "Monthly GST Bill Created!",
+      subtitle: `${invNo} • ₹${invoice.total_amount.toLocaleString("en-IN")}`,
+      tone: "success",
+    });
+  }
+
+  function handleUpdateDocumentSeries(series: Record<DocumentSeriesKey, DocumentSeriesConfig>) {
+    setState((prev) => ({
+      ...prev,
+      documentSeries: series,
+      auditLogs: addAudit(prev, "BILL_SERIES_UPDATED", "Updated document numbering / GST bill series settings"),
+    }));
+    setToast("Document numbering series updated.");
+  }
+
   function handleResetDemo() {
     const fresh = resetLocalState();
     setState(fresh);
@@ -1898,7 +2150,7 @@ export function App() {
             >
               {state.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <div className="notif-wrap">
+            <div className="notif-wrap" ref={notifWrapRef}>
               <button
                 type="button"
                 className="btn notif-bell-btn"
@@ -2003,6 +2255,15 @@ export function App() {
             />
           )}
 
+          {activeSection === "auto_press" && (
+            <AutoPressView
+              state={scopedState}
+              canBill={canBill}
+              onUpdateAutoPress={handleUpdateAutoPress}
+              onConsolidateDcsToInvoice={handleConsolidateDcsToInvoice}
+            />
+          )}
+
           {activeSection === "jobs" && (
             <JobsView
               state={scopedState}
@@ -2028,6 +2289,8 @@ export function App() {
               prefillJob={prefillJob}
               prefillDocType={prefillDocType}
               prefillRefInvoiceId={prefillRefInvoiceId}
+              externalEditInvoice={externalEditInvoice}
+              onClearExternalEdit={() => setExternalEditInvoice(null)}
               onSetShowNewModal={setShowNewInvoiceModal}
               onClearPrefillJob={() => {
                 setPrefillJob(null);
@@ -2035,6 +2298,7 @@ export function App() {
                 setPrefillRefInvoiceId(null);
               }}
               onCreateInvoice={handleCreateInvoice}
+              onUpdateInvoice={handleUpdateInvoice}
               onAddRecurring={handleAddRecurring}
               onDeleteRecurring={handleDeleteRecurring}
               onGenerateRecurring={handleGenerateRecurring}
@@ -2154,7 +2418,9 @@ export function App() {
               onToggleUserActive={handleToggleUserActive}
               onDeleteUser={handleDeleteUser}
               onRestoreBackup={handleRestoreBackup}
+              onApplyMigration={handleApplyMigration}
               onUpdateAutoBackup={handleUpdateAutoBackup}
+              onUpdateDocumentSeries={handleUpdateDocumentSeries}
               onResetDemo={handleResetDemo}
             />
           )}
@@ -2172,6 +2438,10 @@ export function App() {
           onUpdateDeliveryStatus={handleUpdateInvoiceDeliveryStatus}
           onCancelInvoice={handleCancelInvoice}
           onIssueCreditNote={handleIssueCreditNote}
+          onEditInvoice={(inv) => {
+            setExternalEditInvoice(inv);
+            setSection("invoices");
+          }}
         />
       )}
 

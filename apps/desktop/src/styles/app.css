@@ -2267,6 +2267,21 @@ tr:last-child td {
 }
 
 /* Responsive */
+@media (max-width: 1200px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 20px;
+  }
+  .topbar-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topbar-divider {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2345,5 +2360,368 @@ tr:last-child td {
   .print-page-break {
     page-break-after: always;
     break-after: page;
+  }
+}
+
+/* =====================================================================
+ * Tally Box (Exact MRP Press Tech Style Boxed GST Tax Invoice)
+ * ===================================================================== */
+.tally-box-sheet {
+  padding: 0 !important;
+  border: 1.5px solid #000 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  color: #000 !important;
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-size: 13px;
+  line-height: 1.3;
+  box-shadow: none !important;
+}
+
+.tally-box-sheet * {
+  color: #000;
+  box-sizing: border-box;
+}
+
+.tb-top-bar {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  border-bottom: 1.5px solid #000;
+}
+
+.tb-doc-title {
+  padding: 5px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border-right: 1px solid #000;
+}
+
+.tb-copy-note {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tb-date-cell {
+  padding: 5px 10px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.tb-company-bar {
+  display: grid;
+  grid-template-columns: 110px 1fr 30px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1.5px solid #000;
+  gap: 8px;
+}
+
+.tb-company-bar.no-logo {
+  grid-template-columns: 1fr;
+}
+
+.tb-logo-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tb-logo-img {
+  max-width: 96px;
+  max-height: 76px;
+  object-fit: contain;
+}
+
+.tb-company-info {
+  text-align: center;
+}
+
+.tb-company-name {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-bottom: 3px;
+}
+
+.tb-company-line {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.tb-buyer-grid {
+  display: grid;
+  grid-template-columns: 47% 53%;
+  border-bottom: 1.5px solid #000;
+}
+
+.tb-buyer-left {
+  border-right: 1px solid #000;
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-buyer-label {
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid #000;
+}
+
+.tb-buyer-body {
+  padding: 8px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.tb-buyer-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.tb-buyer-addr {
+  white-space: pre-line;
+  font-weight: 700;
+}
+
+.tb-buyer-gstin {
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.tb-buyer-right {
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-meta-row {
+  display: grid;
+  grid-template-columns: 36% 64%;
+  border-bottom: 1px solid #000;
+  flex: 1;
+}
+
+.tb-meta-row.tb-meta-last {
+  border-bottom: 0;
+}
+
+.tb-meta-key {
+  padding: 6px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-right: 1px solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.tb-meta-val {
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.tb-meta-strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.tb-items-table,
+.tb-hsn-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tb-items-table th,
+.tb-items-table td,
+.tb-hsn-table th,
+.tb-hsn-table td {
+  border: 1px solid #000;
+  border-top: 0;
+  padding: 4px 7px;
+  font-size: 13px;
+  background: transparent !important;
+  color: #000 !important;
+  position: static !important;
+  letter-spacing: 0 !important;
+}
+
+.tb-items-table th:first-child,
+.tb-items-table td:first-child,
+.tb-hsn-table th:first-child,
+.tb-hsn-table td:first-child {
+  border-left: 0;
+}
+
+.tb-items-table th:last-child,
+.tb-items-table td:last-child,
+.tb-hsn-table th:last-child,
+.tb-hsn-table td:last-child {
+  border-right: 0;
+}
+
+.tb-items-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px 4px;
+  border-bottom: 1px solid #000;
+  text-transform: uppercase;
+}
+
+.tb-col-sn { width: 40px; }
+.tb-col-desc { width: auto; }
+.tb-col-qty { width: 108px; }
+.tb-col-rate { width: 88px; }
+.tb-col-amt { width: 118px; }
+
+.tb-item-row td,
+.tb-spacer-row td {
+  border-bottom: 0;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.tb-spacer-row td {
+  height: 22px;
+}
+
+.tb-desc {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.tb-center { text-align: center; }
+.tb-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tb-bold { font-weight: 700; }
+
+.tb-subtotal-row td {
+  border-top: 1px solid #000 !important;
+  border-bottom: 1px solid #000 !important;
+  font-size: 14.5px;
+  padding: 5px 7px;
+}
+
+.tb-tax-row td {
+  border-bottom: 0;
+  padding: 4px 7px;
+  font-size: 12.5px;
+}
+
+.tb-grand-row td {
+  border-top: 1px solid #000 !important;
+  border-bottom: 1.5px solid #000 !important;
+  padding: 4px 8px;
+}
+
+.tb-total-label {
+  text-align: left;
+  font-size: 15px;
+  font-weight: 800;
+  padding-left: 10px !important;
+  border-right: 0 !important;
+}
+
+.tb-grand-val {
+  text-align: right;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border-left: 0 !important;
+}
+
+.tb-words-head {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #000;
+}
+
+.tb-words-val {
+  padding: 5px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #000;
+  min-height: 26px;
+}
+
+.tb-hsn-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  padding: 4px;
+}
+
+.tb-hsn-table tbody td {
+  border-bottom: 1px solid #000;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tb-hsn-total td {
+  border-bottom: 1.5px solid #000;
+}
+
+.tb-sign-row {
+  display: grid;
+  grid-template-columns: 45% 55%;
+  min-height: 92px;
+}
+
+.tb-sign-left {
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border-right: 1px solid #000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  text-align: center;
+}
+
+.tb-sign-right {
+  padding: 10px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.tb-sign-for {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tb-sign-images {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.tb-sign-auth {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+@media print {
+  .tally-box-sheet {
+    border: 1.5px solid #000 !important;
+    padding: 0 !important;
+    width: 100%;
   }
 }

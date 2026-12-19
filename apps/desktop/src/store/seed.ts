@@ -4,6 +4,8 @@ import {
   formatJobNumber,
   getIndianFinancialYear,
 } from "@press-billing/core";
+import { createAutoPressSeed } from "./autoPressSeed";
+import { createDefaultDocumentSeries } from "./numbering";
 import type { LocalState } from "./types";
 
 const COMPANY_ID = "11111111-1111-4111-8111-111111111111";
@@ -211,6 +213,24 @@ export function createSeedState(): LocalState {
       },
     ],
     nextPoSeq: 2,
+    documentSeries: (() => {
+      const s = createDefaultDocumentSeries(fyCode);
+      s.tax_invoice.nextSeq = 3;
+      s.job.nextSeq = 4;
+      s.purchase_order.nextSeq = 2;
+      s.payment_receipt.nextSeq = 4;
+      s.vendor_payment.nextSeq = 2;
+      s.voucher.nextSeq = 2;
+      return s;
+    })(),
+    receiptNumbers: {
+      [pay1Id]: `RCP/${fyCode.replace("-", "")}/0001`,
+      [pay2Id]: `RCP/${fyCode.replace("-", "")}/0002`,
+      [pay3Id]: `RCP/${fyCode.replace("-", "")}/0003`,
+    },
+    vendorPaymentNumbers: {
+      "99999999-aaaa-4999-8999-999999999901": `PV/${fyCode.replace("-", "")}/0001`,
+    },
     jobActualCosts: {
       [j1]: {
         paper_cost: 2800,
@@ -962,5 +982,6 @@ export function createSeedState(): LocalState {
         details: "Recorded ₹1,000.00 advance from Narmada Foods & Sweets (JOB-2627-00003)",
       },
     ],
+    autoPress: createAutoPressSeed(c1),
   };
 }

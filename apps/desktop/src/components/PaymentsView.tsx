@@ -182,10 +182,11 @@ export function PaymentsView({
   function handleExportPaymentsCsv() {
     downloadCsv(
       `payments-${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Date", "Customer", "Type", "Mode", "Reference #", "Amount", "Cheque Status", "Notes"],
+      ["Receipt #", "Date", "Customer", "Type", "Mode", "Reference #", "Amount", "Cheque Status", "Notes"],
       state.payments
         .filter((p) => !p.is_deleted)
         .map((p) => [
+          state.receiptNumbers[p.id] ?? p.id.slice(0, 8),
           formatDate(p.payment_date),
           customerMap.get(p.customer_id)?.name ?? "",
           p.payment_kind,
@@ -258,7 +259,12 @@ export function PaymentsView({
                   }
                   return filteredPayments.map((p) => (
                     <tr key={p.id}>
-                      <td className="nowrap">{formatDate(p.payment_date)}</td>
+                      <td className="nowrap">
+                        <div className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--primary)" }}>
+                          {state.receiptNumbers[p.id] ?? "RCP"}
+                        </div>
+                        {formatDate(p.payment_date)}
+                      </td>
                       <td>
                         <strong>{customerMap.get(p.customer_id)?.name ?? "Customer"}</strong>
                         {p.notes && (
@@ -560,13 +566,14 @@ export function PaymentsView({
           ? state.jobs.find((j) => j.id === receiptPayment.job_id)
           : null;
         const phoneDigits = (cust?.phone ?? "").replace(/\D/g, "");
-        const msg = `${state.company.legal_name}\n${receiptPayment.payment_kind === "advance" ? "Advance Receipt" : "Payment Receipt"}\nReceived from: ${cust?.name ?? "Customer"}\nAmount: ${formatInr(receiptPayment.amount)}\nMode: ${receiptPayment.mode.toUpperCase()}\nRef: ${receiptPayment.reference_no ?? "—"}`;
+        const rcpNo = state.receiptNumbers[receiptPayment.id] ?? receiptPayment.id.slice(0, 8);
+        const msg = `${state.company.legal_name}\n${receiptPayment.payment_kind === "advance" ? "Advance Receipt" : "Payment Receipt"} ${rcpNo}\nReceived from: ${cust?.name ?? "Customer"}\nAmount: ${formatInr(receiptPayment.amount)}\nMode: ${receiptPayment.mode.toUpperCase()}\nRef: ${receiptPayment.reference_no ?? "—"}`;
         return (
-          <div className="modal-backdrop">
-            <div className="modal" style={{ maxWidth: 640 }}>
+          <div className="modal-backdrop" onClick={() => setReceiptPayment(null)}>
+            <div className="modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>
-                  {receiptPayment.payment_kind === "advance" ? "Advance Receipt" : "Payment Receipt"} Preview
+                  {receiptPayment.payment_kind === "advance" ? "Advance Receipt" : "Payment Receipt"} — {rcpNo}
                 </h3>
                 <button type="button" className="btn btn-sm" onClick={() => setReceiptPayment(null)}>
                   <X size={15} />
@@ -619,8 +626,8 @@ export function PaymentsView({
       })()}
 
       {showModal && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={handleSave}>
+        <div className="modal-backdrop" onClick={() => { setEditingPayment(null); setShowModal(false); }}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
             <div className="modal-header">
               <h3>{editingPayment ? "Edit Payment Receipt" : "Record Customer Payment"}</h3>
               <button type="button" className="btn btn-sm" onClick={() => { setEditingPayment(null); setShowModal(false); }}>

@@ -17,6 +17,7 @@ export interface TranslationPack {
   nav_inventory: string;
   nav_accounting: string;
   nav_staff_salary: string;
+  nav_auto_press: string;
   nav_sync: string;
   logout: string;
   sync_now: string;
@@ -41,6 +42,8 @@ export interface TranslationPack {
   sub_accounting: string;
   title_staff_salary: string;
   sub_staff_salary: string;
+  title_auto_press: string;
+  sub_auto_press: string;
   title_sync: string;
   sub_sync: string;
   kpi_sales: string;
@@ -144,6 +147,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     nav_inventory: "Inventory & Expenses",
     nav_accounting: "Accounting & Tally",
     nav_staff_salary: "Staff & Salary",
+    nav_auto_press: "Auto Press & Job Work",
     nav_sync: "Sync & Settings",
     logout: "Logout",
     sync_now: "Sync Now",
@@ -168,6 +172,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     sub_accounting: "Double-entry ledger, Trial Balance, Balance Sheet, Bank Recon, Tally XML & e-Invoice",
     title_staff_salary: "Staff Salary & Advances",
     sub_staff_salary: "All employees, monthly attendance/LOP, salary advances, payouts & payslip PDFs",
+    title_auto_press: "Automobile & Metal Press Job Work",
+    sub_auto_press: "Part Master, Inward Material DC, Die Register, Scrap Log, Multi-DC → GST Bill & ITC-04",
     title_sync: "Cloud Sync & Settings",
     sub_sync: "Outbox queue, branding, notifications, branches, staff roles, license & audit log",
     kpi_sales: "Finalized Sales (GST)",
@@ -269,6 +275,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     nav_inventory: "स्टॉक और खर्च",
     nav_accounting: "अकाउंटिंग और टैली",
     nav_staff_salary: "स्टाफ और सैलरी",
+    nav_auto_press: "ऑटो प्रेस व जॉब वर्क",
     nav_sync: "सिंक और सेटिंग्स",
     logout: "लॉग आउट",
     sync_now: "अभी सिंक करें",
@@ -293,6 +300,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     sub_accounting: "ट्रायल बैलेंस, बैलेंस शीट, बैंक मिलान, टैली XML और e-इनवॉइस",
     title_staff_salary: "स्टाफ सैलरी और एडवांस",
     sub_staff_salary: "सभी कर्मचारी, हाज़िरी/LOP, सैलरी एडवांस, भुगतान इतिहास और पे-स्लिप PDF",
+    title_auto_press: "ऑटोमोबाइल व मेटल प्रेस जॉब वर्क",
+    sub_auto_press: "पार्ट मास्टर, इनवर्ड DC, डाई रजिस्टर, स्क्रैप लॉग, मल्टी-DC → GST बिल व ITC-04",
     title_sync: "क्लाउड सिंक और सेटिंग्स",
     sub_sync: "सिंक कतार, बिल थीम, सूचनाएँ, शाखाएँ, स्टाफ और लाइसेंस",
     kpi_sales: "कुल GST बिक्री",
@@ -394,6 +403,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     nav_inventory: "ஸ்டாக் & செலவு",
     nav_accounting: "கணக்கியல் & Tally",
     nav_staff_salary: "பணியாளர் & சம்பளம்",
+    nav_auto_press: "ஆட்டோ பிரஸ் & ஜாப் ஒர்க்",
     nav_sync: "சிங்க் & அமைப்புகள்",
     logout: "வெளியேறு",
     sync_now: "இப்போது சிங்க்",
@@ -418,6 +428,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     sub_accounting: "இருப்புநிலை, வங்கி சரிபார்ப்பு, Tally XML & e-Invoice",
     title_staff_salary: "பணியாளர் சம்பளம் & முன்பணம்",
     sub_staff_salary: "பணியாளர்கள், வருகை/LOP, சம்பள முன்பணம், கொடுப்பனவு & PDF ஸ்லிப்",
+    title_auto_press: "ஆட்டோமொபைல் & மெட்டல் பிரஸ் ஜாப் ஒர்க்",
+    sub_auto_press: "பார்ட் மாஸ்டர், இன்வர்டு DC, டை பதிவு, ஸ்கிராப், மல்டி-DC → GST பில் & ITC-04",
     title_sync: "கிளவுட் சிங்க் & அமைப்புகள்",
     sub_sync: "பில் தீம், அறிவிப்புகள், கிளைகள், பணியாளர்கள் & உரிமம்",
     kpi_sales: "மொத்த GST விற்பனை",
@@ -519,6 +531,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     nav_inventory: "स्टॉक व खर्च",
     nav_accounting: "अकाउंटिंग व Tally",
     nav_staff_salary: "स्टाफ व पगार",
+    nav_auto_press: "ऑटो प्रेस व जॉब वर्क",
     nav_sync: "सिंक व सेटिंग्ज",
     logout: "लॉग आउट",
     sync_now: "सिंक करा",
@@ -543,6 +556,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     sub_accounting: "ताळेबंद, बँक ताळमेळ, Tally XML व e-Invoice",
     title_staff_salary: "स्टाफ पगार व ॲडव्हान्स",
     sub_staff_salary: "सर्व कर्मचारी, हजेरी/LOP, पगार ॲडव्हान्स, इतिहास व पे-स्लिप PDF",
+    title_auto_press: "ऑटोमोबाईल व मेटल प्रेस जॉब वर्क",
+    sub_auto_press: "पार्ट मास्टर, इनवर्ड DC, डाय रजिस्टर, स्क्रॅप लॉग, मल्टी-DC → GST बिल व ITC-04",
     title_sync: "क्लाउड सिंक व सेटिंग्ज",
     sub_sync: "बिल थीम, सूचना, शाखा, कर्मचारी व लायसन्स",
     kpi_sales: "एकूण GST विक्री",
@@ -644,6 +659,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     nav_inventory: "స్టాక్ & ఖర్చులు",
     nav_accounting: "అకౌంటింగ్ & Tally",
     nav_staff_salary: "సిబ్బంది & జీతాలు",
+    nav_auto_press: "ఆటో ప్రెస్ & జాబ్ వర్క్",
     nav_sync: "సింక్ & సెట్టింగ్స్",
     logout: "లాగ్ అవుట్",
     sync_now: "సింక్ చేయండి",
@@ -668,6 +684,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationPack> = {
     sub_accounting: "బ్యాలెన్స్ షీట్, బ్యాంక్ రీకాన్, Tally XML & e-Invoice",
     title_staff_salary: "సిబ్బంది జీతాలు & అడ్వాన్స్",
     sub_staff_salary: "అన్ని ఉద్యోగులు, హాజరు/LOP, అడ్వాన్స్, చెల్లింపులు & PDF స్లిప్",
+    title_auto_press: "ఆటోమొబైల్ & మెటల్ ప్రెస్ జాబ్ వర్క్",
+    sub_auto_press: "పార్ట్ మాస్టర్, ఇన్‌వర్డ్ DC, డై రిజిస్టర్, స్క్రాప్, మల్టీ-DC → GST బిల్ & ITC-04",
     title_sync: "క్లౌడ్ సింక్ & సెట్టింగ్స్",
     sub_sync: "బిల్ థీమ్, అలర్ట్‌లు, బ్రాంచీలు, సిబ్బంది & లైసెన్స్",
     kpi_sales: "మొత్తం GST అమ్మకాలు",

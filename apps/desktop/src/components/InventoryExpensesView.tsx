@@ -3,9 +3,11 @@ import { getIndianFinancialYear } from "@press-billing/core";
 import type { Material } from "@press-billing/schema";
 import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Download, FileText, Paperclip, Pencil, Plus, Printer, Trash2, Upload, Wallet, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
+import { GstRateInput } from "./GstRateInput";
 import { SearchInput } from "./SearchInput";
 import { downloadCsv, parseCsvRows } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
+import { getNextNumberFromState } from "../store/numbering";
 import { tr } from "../store/i18n";
 import type {
   ExpenseCategory,
@@ -324,7 +326,7 @@ export function InventoryExpensesView({
         category: expCategory,
         vendor_name: expVendor.trim(),
         vendor_gstin: expVendorGstin.trim().toUpperCase() || null,
-        bill_no: expBillNo.trim() || "—",
+        bill_no: expBillNo.trim() || getNextNumberFromState(state, "expense_bill"),
         taxable_amount: taxable,
         gst_rate_percent: rate,
         is_inter_state: expInterState,
@@ -345,7 +347,7 @@ export function InventoryExpensesView({
         category: expCategory,
         vendor_name: expVendor.trim(),
         vendor_gstin: expVendorGstin.trim().toUpperCase() || null,
-        bill_no: expBillNo.trim() || "—",
+        bill_no: expBillNo.trim() || getNextNumberFromState(state, "expense_bill"),
         taxable_amount: taxable,
         gst_rate_percent: rate,
         is_inter_state: expInterState,
@@ -809,14 +811,8 @@ export function InventoryExpensesView({
                 <input className="input" required type="number" min="0" step="0.01" value={rcRate} onChange={(e) => setRcRate(e.target.value)} />
               </div>
               <div className="field">
-                <label>GST %</label>
-                <select className="select" value={rcGst} onChange={(e) => setRcGst(e.target.value)}>
-                  <option value="0">0%</option>
-                  <option value="5">5%</option>
-                  <option value="12">12%</option>
-                  <option value="18">18%</option>
-                  <option value="28">28%</option>
-                </select>
+                <label>GST % (Custom allowed)</label>
+                <GstRateInput value={rcGst} onChange={setRcGst} />
               </div>
               <div className="field">
                 <button type="submit" className="btn btn-primary"><Plus size={14} /> Add to Rate Card</button>
@@ -1066,10 +1062,11 @@ export function InventoryExpensesView({
       )}
 
       {showTransferModal && (
-        <div className="modal-backdrop">
+        <div className="modal-backdrop" onClick={() => setShowTransferModal(false)}>
           <form
             className="modal"
             style={{ maxWidth: 480 }}
+            onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               const qty = Number(transferQty);
@@ -1135,8 +1132,8 @@ export function InventoryExpensesView({
       )}
 
       {showMatModal && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={handleSaveMaterial}>
+        <div className="modal-backdrop" onClick={() => { setEditingMaterial(null); setShowMatModal(false); }}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveMaterial}>
             <div className="modal-header">
               <h3>{editingMaterial ? `Edit Material — ${editingMaterial.name}` : "Add Paper / Raw Material"}</h3>
               <button type="button" className="btn btn-sm" onClick={() => { setEditingMaterial(null); setShowMatModal(false); }}><X size={15} /></button>
@@ -1197,8 +1194,8 @@ export function InventoryExpensesView({
       )}
 
       {showExpModal && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={handleSaveExpense}>
+        <div className="modal-backdrop" onClick={() => { setEditingExpense(null); setShowExpModal(false); }}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSaveExpense}>
             <div className="modal-header">
               <h3>{editingExpense ? `Edit Expense — ${editingExpense.vendor_name}` : "Record Expense / Vendor Purchase"}</h3>
               <button type="button" className="btn btn-sm" onClick={() => { setEditingExpense(null); setShowExpModal(false); }}><X size={15} /></button>
@@ -1230,14 +1227,8 @@ export function InventoryExpensesView({
                   <input className="input" required type="number" min="0.01" step="0.01" value={expTaxable} onChange={(e) => setExpTaxable(e.target.value)} placeholder="3750" />
                 </div>
                 <div className="field">
-                  <label>Input GST Rate (ITC %)</label>
-                  <select className="select" value={expGstRate} onChange={(e) => setExpGstRate(e.target.value)}>
-                    <option value="0">0% (Exempt / Unregistered)</option>
-                    <option value="5">5%</option>
-                    <option value="12">12% (Paper / Printed)</option>
-                    <option value="18">18% (Ink / Services)</option>
-                    <option value="28">28%</option>
-                  </select>
+                  <label>Input GST Rate (ITC % — custom allowed)</label>
+                  <GstRateInput value={expGstRate} onChange={setExpGstRate} />
                 </div>
                 <div className="field">
                   <label>Supply Type</label>
@@ -1293,9 +1284,10 @@ export function InventoryExpensesView({
         </div>
       )}
       {showVendorModal && (
-        <div className="modal-backdrop">
+        <div className="modal-backdrop" onClick={() => setShowVendorModal(false)}>
           <form
             className="modal"
+            onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               if (!vName.trim()) return;
@@ -1350,10 +1342,11 @@ export function InventoryExpensesView({
       )}
 
       {payVendor && (
-        <div className="modal-backdrop">
+        <div className="modal-backdrop" onClick={() => setPayVendor(null)}>
           <form
             className="modal"
             style={{ maxWidth: 440 }}
+            onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               const amt = Number(vpAmount);
@@ -1399,10 +1392,11 @@ export function InventoryExpensesView({
       )}
 
       {showPoModal && (
-        <div className="modal-backdrop">
+        <div className="modal-backdrop" onClick={() => setShowPoModal(false)}>
           <form
             className="modal"
             style={{ maxWidth: 560 }}
+            onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
               const qty = Math.max(1, Number(poQty) || 1);
@@ -1414,7 +1408,7 @@ export function InventoryExpensesView({
               const fy = getIndianFinancialYear(new Date());
               onAddPurchaseOrder({
                 id: newUuid(),
-                po_number: `PO-${fy}-${String(state.nextPoSeq).padStart(3, "0")}`,
+                po_number: getNextNumberFromState(state, "purchase_order"),
                 branch_id: state.device.branch_id,
                 vendor_id: poVendorId,
                 date: new Date().toISOString().slice(0, 10),
@@ -1445,7 +1439,7 @@ export function InventoryExpensesView({
                 <div className="field"><label>Unit</label><input className="input" value={poUnit} onChange={(e) => setPoUnit(e.target.value)} /></div>
                 <div className="field"><label>Quantity</label><input className="input" type="number" min="1" value={poQty} onChange={(e) => setPoQty(e.target.value)} /></div>
                 <div className="field"><label>Rate / Unit (₹)</label><input className="input" type="number" min="0" step="0.01" value={poRate} onChange={(e) => setPoRate(e.target.value)} /></div>
-                <div className="field"><label>GST %</label><select className="select" value={poGst} onChange={(e) => setPoGst(e.target.value)}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option></select></div>
+                <div className="field"><label>GST % (Custom allowed)</label><GstRateInput value={poGst} onChange={setPoGst} /></div>
                 <div className="field span-2"><label>Delivery Notes</label><input className="input" value={poNotes} onChange={(e) => setPoNotes(e.target.value)} placeholder="Deliver to HO godown..." /></div>
               </div>
             </div>
@@ -1460,8 +1454,8 @@ export function InventoryExpensesView({
       {previewPo && (() => {
         const vendor = state.vendors.find((v) => v.id === previewPo.vendor_id);
         return (
-          <div className="modal-backdrop">
-            <div className="modal wide">
+          <div className="modal-backdrop" onClick={() => setPreviewPo(null)}>
+            <div className="modal wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Purchase Order — {previewPo.po_number}</h3>
                 <button type="button" className="btn btn-sm" onClick={() => setPreviewPo(null)}><X size={15} /></button>
@@ -1546,15 +1540,15 @@ export function InventoryExpensesView({
           ...pays.map((p) => ({
             id: p.id,
             date: p.date,
-            label: `PAYMENT (${p.mode.toUpperCase()})${p.reference_no ? ` • ${p.reference_no}` : ""}`,
+            label: `PAYMENT ${state.vendorPaymentNumbers[p.id] ?? ""} (${p.mode.toUpperCase()})${p.reference_no ? ` • ${p.reference_no}` : ""}`.trim(),
             credit: 0,
             debit: p.amount,
           })),
         ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         let running = statementVendor.opening_payable;
         return (
-          <div className="modal-backdrop">
-            <div className="modal wide">
+          <div className="modal-backdrop" onClick={() => setStatementVendor(null)}>
+            <div className="modal wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Vendor Ledger Statement — {statementVendor.name}</h3>
                 <button type="button" className="btn btn-sm" onClick={() => setStatementVendor(null)}><X size={15} /></button>

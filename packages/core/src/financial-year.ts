@@ -76,3 +76,113 @@ export function formatJobNumber(fyCode: string, sequence: number, padLength = 5)
   const fyCompact = sanitizeCode(fyCode, "fyCode");
   return `JOB-${fyCompact}-${String(sequence).padStart(padLength, "0")}`;
 }
+
+export interface DocumentNumberOptions {
+  /** Custom prefix (e.g. "INV", "BS", "DC", "CN", "DN", "QTN", "PO", "RCP", "PV", "EXP", "VCH") */
+  prefix: string;
+  /** Optional branch code (e.g. "HO", "TH") */
+  branchCode?: string;
+  /** Optional device code (e.g. "P1") */
+  deviceCode?: string;
+  /** Indian financial year code (e.g. "26-27") */
+  fyCode: string;
+  /** Sequential counter starting at 1 */
+  sequence: number;
+  /** Zero-padded digits (default: 4) */
+  padLength?: number;
+  /** Separator character (default: "/") */
+  separator?: "/" | "-";
+  /** When true, enforces India GST's 16-character ceiling */
+  enforceGstLimit?: boolean;
+}
+
+/**
+ * General offline-safe document number formatter for every business & GST document type.
+ * Returns the formatted string plus its length and whether it fits GST's 16-char limit.
+ */
+export function formatDocumentNumber(options: DocumentNumberOptions): {
+  value: string;
+  length: number;
+  withinGstLimit: boolean;
+} {
+  const sep = options.separator ?? "/";
+  const prefix = options.prefix.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const fyCompact = sanitizeCode(options.fyCode, "fyCode");
+  const pad = Math.min(8, Math.max(2, Math.floor(options.padLength ?? 4)));
+  const seq = Math.max(1, Math.floor(options.sequence));
+  const seqStr = String(seq).padStart(pad, "0");
+
+  const parts: string[] = [];
+  if (prefix) parts.push(prefix);
+  if (options.branchCode?.trim()) {
+    parts.push(options.branchCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3));
+  }
+  if (options.deviceCode?.trim()) {
+    parts.push(options.deviceCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2));
+  }
+  parts.push(fyCompact, seqStr);
+
+  const value = parts.join(sep);
+  const withinGstLimit = value.length <= MAX_GST_INVOICE_NUMBER_LENGTH;
+  if (options.enforceGstLimit && !withinGstLimit) {
+    throw new Error(
+      `Generated document number "${value}" (${value.length} chars) exceeds GST's 16-character limit.`,
+    );
+  }
+  return { value, length: value.length, withinGstLimit };
+}
+
+export interface Gstr1Table13InputDoc {
+  docType: "tax_invoice" | "bill_of_supply" | "delivery_challan" | "credit_note" | "debit_note";
+  number: string;
+  status: "draft" | "finalized" | "cancelled";
+}
+
+export interface Gstr1Table13Row {
+  nature: string;
+  docType: Gstr1Table13InputDoc["docType"];
+  fromSerial: string;
+  toSerial: string;
+  totalIssued: number;
+  cancelled: number;
+  netIssued: number;
+}
+
+const DOC_NATURE_LABELS: Record<Gstr1Table13InputDoc["docType"], string> = {
+  tax_invoice: "Invoices for outward supply",
+  bill_of_supply: "Bill of Supply",
+  delivery_challan: "Delivery Challan",
+  credit_note: "Credit Note",
+  debit_note: "Debit Note",
+};
+
+/**
+ * Builds GSTR-1 Table 13 (Documents Issued) serial range summary per document type.
+ */
+export function buildGstr1Table13Summary(docs: Gstr1Table13InputDoc[]): Gstr1Table13Row[] {
+  const order: Gstr1Table13InputDoc["docType"][] = [
+    "tax_invoice",
+    "bill_of_supply",
+    "delivery_challan",
+    "credit_note",
+    "debit_note",
+  ];
+  const rows: Gstr1Table13Row[] = [];
+  for (const docType of order) {
+    const group = docs
+      .filter((d) => d.docType === docType && d.status !== "draft")
+      .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+    if (group.length === 0) continue;
+    const cancelled = group.filter((d) => d.status === "cancelled").length;
+    rows.push({
+      nature: DOC_NATURE_LABELS[docType],
+      docType,
+      fromSerial: group[0]!.number,
+      toSerial: group[group.length - 1]!.number,
+      totalIssued: group.length,
+      cancelled,
+      netIssued: group.length - cancelled,
+    });
+  }
+  return rows;
+}

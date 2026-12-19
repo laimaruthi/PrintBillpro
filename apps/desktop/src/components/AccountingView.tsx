@@ -3,6 +3,7 @@ import {
   amountInWordsInr,
   buildEInvoiceJson,
   buildEWayBillJson,
+  buildGstr1Table13Summary,
   buildHsnSummary,
   buildTallyXml,
   calculateTds,
@@ -39,6 +40,7 @@ import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { LiveAttendancePanel } from "./LiveAttendancePanel";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
+import { getNextNumberFromState } from "../store/numbering";
 import { tr } from "../store/i18n";
 import type {
   AttendanceRecord,
@@ -300,7 +302,7 @@ export function AccountingView({
     onAddVoucher({
       id: newUuid(),
       voucherType: vchType,
-      voucherNumber: `${vchType.slice(0, 2).toUpperCase()}-${String(state.vouchers.length + 1).padStart(4, "0")}`,
+      voucherNumber: getNextNumberFromState(state, "voucher"),
       date: new Date().toISOString(),
       narration: vchNarration.trim() || `${vchType} entry`,
       lines: [
@@ -1822,6 +1824,54 @@ export function AccountingView({
                 <div style={{ fontSize: 12.5, color: "var(--text-subtle)", marginTop: 4 }}>All {allEntries.length} double-entry vouchers</div>
               </button>
             </div>
+
+            {(() => {
+              const t13 = buildGstr1Table13Summary(
+                state.invoices
+                  .filter((i) => !i.is_deleted)
+                  .map((i) => ({
+                    docType: i.doc_type,
+                    number: i.invoice_number,
+                    status: i.status,
+                  })),
+              );
+              return (
+                <div className="summary-box" style={{ gap: 10 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <strong style={{ fontSize: 15 }}>GSTR-1 Table 13 — Documents Issued (Serial Summary)</strong>
+                    <span className="badge badge-indigo">{t13.length} active series</span>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Nature of Document</th>
+                          <th>Sr. No. From</th>
+                          <th>Sr. No. To</th>
+                          <th className="num">Total Number</th>
+                          <th className="num">Cancelled</th>
+                          <th className="num">Net Issued</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {t13.length === 0 ? (
+                          <tr><td colSpan={6} className="empty-state">No finalized documents yet.</td></tr>
+                        ) : t13.map((r) => (
+                          <tr key={r.docType}>
+                            <td><strong>{r.nature}</strong></td>
+                            <td className="mono">{r.fromSerial}</td>
+                            <td className="mono">{r.toSerial}</td>
+                            <td className="num">{r.totalIssued}</td>
+                            <td className="num" style={{ color: r.cancelled > 0 ? "var(--danger)" : undefined }}>{r.cancelled}</td>
+                            <td className="num"><strong style={{ color: "var(--success)" }}>{r.netIssued}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1860,8 +1910,8 @@ export function AccountingView({
       </div>
 
       {showGstr3bPrint && (
-        <div className="modal-backdrop">
-          <div className="modal wide">
+        <div className="modal-backdrop" onClick={() => setShowGstr3bPrint(false)}>
+          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header no-print">
               <h3>GSTR-3B Tax Computation Summary (CA Filing Copy)</h3>
               <button type="button" className="btn btn-sm" onClick={() => setShowGstr3bPrint(false)}>
@@ -2090,11 +2140,11 @@ export function AccountingView({
       })()}
 
       {showEmpModal && (
-        <div className="modal-backdrop">
-          <form className="modal" style={{ maxWidth: 640 }} onSubmit={handleSaveEmployeeForm}>
+        <div className="modal-backdrop" onClick={() => setShowEmpModal(false)}>
+          <form className="modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()} onSubmit={handleSaveEmployeeForm}>
             <div className="modal-header">
               <h3>{editingEmp ? `Edit Employee — ${editingEmp.name}` : "Add Staff Employee"}</h3>
-              <button type="button" className="btn btn-sm" onClick={() => setShowEmpModal(false)}><X size={15} /></button>
+              <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setShowEmpModal(false)}><X size={15} /></button>
             </div>
             <div className="modal-body">
               <div className="form-grid">
@@ -2155,11 +2205,11 @@ export function AccountingView({
       )}
 
       {showAdvModal && (
-        <div className="modal-backdrop">
-          <form className="modal" style={{ maxWidth: 480 }} onSubmit={handleSaveAdvanceForm}>
+        <div className="modal-backdrop" onClick={() => { setEditingAdv(null); setShowAdvModal(false); }}>
+          <form className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()} onSubmit={handleSaveAdvanceForm}>
             <div className="modal-header">
               <h3>{editingAdv ? "Edit Staff Salary Advance" : "Give Staff Salary Advance"}</h3>
-              <button type="button" className="btn btn-sm" onClick={() => { setEditingAdv(null); setShowAdvModal(false); }}><X size={15} /></button>
+              <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => { setEditingAdv(null); setShowAdvModal(false); }}><X size={15} /></button>
             </div>
             <div className="modal-body">
               <div className="form-grid">
@@ -2210,11 +2260,11 @@ export function AccountingView({
         const advDed = Math.min(maxAdv, Math.max(0, Number(paySalAdvDeduct) || 0), calc.net);
         const finalNet = Math.max(0, Math.round((calc.net - advDed) * 100) / 100);
         return (
-          <div className="modal-backdrop">
-            <form className="modal" style={{ maxWidth: 520 }} onSubmit={handleSaveSalaryPayment}>
+          <div className="modal-backdrop" onClick={() => { setEditingSalaryPayment(null); setPaySalaryEmp(null); }}>
+            <form className="modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()} onSubmit={handleSaveSalaryPayment}>
               <div className="modal-header">
                 <h3>{editingSalaryPayment ? "Edit Salary Payout" : "Pay Salary"} — {paySalaryEmp.name} ({editingSalaryPayment?.month_key ?? attendanceMonth})</h3>
-                <button type="button" className="btn btn-sm" onClick={() => { setEditingSalaryPayment(null); setPaySalaryEmp(null); }}><X size={15} /></button>
+                <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => { setEditingSalaryPayment(null); setPaySalaryEmp(null); }}><X size={15} /></button>
               </div>
               <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div className="tabs" style={{ width: "fit-content" }}>
@@ -2269,11 +2319,11 @@ export function AccountingView({
         const empAdvs = state.staffAdvances.filter((a) => a.employee_id === statementEmp.id);
         const empSals = state.staffSalaryPayments.filter((p) => p.employee_id === statementEmp.id);
         return (
-          <div className="modal-backdrop">
-            <div className="modal wide">
+          <div className="modal-backdrop" onClick={() => setStatementEmp(null)}>
+            <div className="modal wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Employee Salary & Advance Statement — {statementEmp.name}</h3>
-                <button type="button" className="btn btn-sm" onClick={() => setStatementEmp(null)}><X size={15} /></button>
+                <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setStatementEmp(null)}><X size={15} /></button>
               </div>
               <div className="modal-body">
                 <div className="invoice-paper">
@@ -2336,8 +2386,8 @@ export function AccountingView({
         const [yr, mo] = attendanceMonth.split("-").map(Number);
         const month = new Date(yr || new Date().getFullYear(), (mo || new Date().getMonth() + 1) - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
         return (
-          <div className="modal-backdrop">
-            <div className="modal" style={{ maxWidth: 620 }}>
+          <div className="modal-backdrop" onClick={() => setPayslipEmp(null)}>
+            <div className="modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Salary Payslip — {payslipEmp.name}</h3>
                 <button type="button" className="btn btn-sm" onClick={() => setPayslipEmp(null)}>

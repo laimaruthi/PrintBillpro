@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { amountInWordsInr } from "@press-billing/core";
 import type { Invoice } from "@press-billing/schema";
-import { Mail, MessageCircle, Printer, X } from "lucide-react";
+import { Mail, MessageCircle, Pencil, Printer, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatDate, formatInr, getStateName } from "../store/format";
 import { getDeliveryMeta } from "../store/helpers";
 import type { InvoiceBranding, InvoiceTheme, LocalState } from "../store/types";
-import { BrandLogo } from "./BrandLogo";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 
 const ACCENT_PRESETS = ["#4f46e5", "#0284c7", "#059669", "#dc2626", "#d97706", "#0f172a"];
@@ -15,7 +14,20 @@ const THEME_OPTIONS: { id: InvoiceTheme; label: string }[] = [
   { id: "modern", label: "Modern" },
   { id: "minimal", label: "Minimal" },
   { id: "accent", label: "Color Accent" },
+  { id: "tally_box", label: "Tally Box" },
 ];
+
+function formatSlashDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+function fmtPlain2(num: number): string {
+  return num.toFixed(2);
+}
 
 interface InvoicePrintModalProps {
   invoice: Invoice;
@@ -26,6 +38,7 @@ interface InvoicePrintModalProps {
   onUpdateDeliveryStatus: (invoiceId: string, status: Invoice["delivery_status"]) => void;
   onCancelInvoice?: (invoiceId: string) => void;
   onIssueCreditNote?: (invoice: Invoice) => void;
+  onEditInvoice?: (invoice: Invoice) => void;
 }
 
 type GstCopyMode = "original" | "duplicate" | "triplicate" | "all3";
@@ -58,6 +71,7 @@ export function InvoicePrintModal({
   onUpdateDeliveryStatus,
   onCancelInvoice,
   onIssueCreditNote,
+  onEditInvoice,
 }: InvoicePrintModalProps) {
   const [format, setFormat] = useState<"a4" | "thermal">("a4");
   const [copyMode, setCopyMode] = useState<GstCopyMode>("original");
@@ -108,8 +122,8 @@ export function InvoicePrintModal({
     invoice.doc_type !== "credit_note";
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal wide">
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header no-print">
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <h3>
@@ -216,7 +230,321 @@ export function InvoicePrintModal({
             </div>
           )}
 
-          {copiesToRender.map((copyKey, copyIdx) => (
+          {copiesToRender.map((copyKey, copyIdx) => {
+          if (format === "a4" && branding.theme === "tally_box") {
+            const extra = state.invoiceExtras[invoice.id];
+            const panNo =
+              state.company.gstin && state.company.gstin.length >= 12
+                ? state.company.gstin.slice(2, 12)
+                : "";
+            const totalTax = invoice.cgst_amount + invoice.sgst_amount + invoice.igst_amount;
+            const taxWords = amountInWordsInr(totalTax);
+
+            // Split tax rows per distinct GST rate (e.g. 6% CGST + 6% SGST, 9% CGST + 9% SGST)
+            const rateGroups = new Map<
+              number,
+              { rate: number; cgst: number; sgst: number; igst: number }
+            >();
+            for (const it of invoice.items) {
+              const prev = rateGroups.get(it.gst_rate_percent) ?? {
+                rate: it.gst_rate_percent,
+                cgst: 0,
+                sgst: 0,
+                igst: 0,
+              };
+              prev.cgst += it.cgst_amount;
+              prev.sgst += it.sgst_amount;
+              prev.igst += it.igst_amount;
+              rateGroups.set(it.gst_rate_percent, prev);
+            }
+            const sortedRates = Array.from(rateGroups.values()).sort((a, b) => a.rate - b.rate);
+
+            // Group HSN/SAC tax summary rows
+            const hsnGroups = new Map<
+              string,
+              { hsn: string; rate: number; taxable: number; cgst: number; sgst: number; igst: number }
+            >();
+            for (const it of invoice.items) {
+              const key = `${it.hsn_sac_code}|${it.gst_rate_percent}`;
+              const prev = hsnGroups.get(key) ?? {
+                hsn: it.hsn_sac_code,
+                rate: it.gst_rate_percent,
+                taxable: 0,
+                cgst: 0,
+                sgst: 0,
+                igst: 0,
+              };
+              prev.taxable += it.taxable_amount;
+              prev.cgst += it.cgst_amount;
+              prev.sgst += it.sgst_amount;
+              prev.igst += it.igst_amount;
+              hsnGroups.set(key, prev);
+            }
+            const hsnRows = Array.from(hsnGroups.values());
+            const spacerCount = Math.max(0, 8 - invoice.items.length);
+
+            return (
+              <div
+                key={copyKey}
+                className={`invoice-paper tally-box-sheet ${copyIdx < copiesToRender.length - 1 ? "print-page-break" : ""}`}
+                style={{ marginBottom: copyIdx < copiesToRender.length - 1 ? 18 : 0 }}
+              >
+                <div className="tb-top-bar">
+                  <div className="tb-doc-title">
+                    {docTitle}
+                    {!isProforma && copyMode !== "original" && (
+                      <span className="tb-copy-note"> ({COPY_LABELS[copyKey]})</span>
+                    )}
+                  </div>
+                  <div className="tb-date-cell">{formatSlashDate(invoice.invoice_date)}</div>
+                </div>
+
+                <div className={`tb-company-bar ${branding.showLogo && branding.logoDataUrl ? "" : "no-logo"}`}>
+                  {branding.showLogo && branding.logoDataUrl && (
+                    <div className="tb-logo-slot">
+                      <img src={branding.logoDataUrl} alt="Company Logo" className="tb-logo-img" />
+                    </div>
+                  )}
+                  <div className="tb-company-info">
+                    <div className="tb-company-name">{state.company.legal_name.toUpperCase()}</div>
+                    {state.company.address && (
+                      <div className="tb-company-line">{state.company.address.toUpperCase()}</div>
+                    )}
+                    <div className="tb-company-line">
+                      GSTIN/UIN: {state.company.gstin ?? "UNREGISTERED"}
+                    </div>
+                    <div className="tb-company-line">
+                      {panNo && <>PAN NO. {panNo} &nbsp;&nbsp;&nbsp;</>}
+                      {getStateName(state.company.state_code).toUpperCase()}, CODE:{state.company.state_code}
+                    </div>
+                  </div>
+                  {branding.showLogo && branding.logoDataUrl && <div className="tb-logo-spacer" />}
+                </div>
+
+                <div className="tb-buyer-grid">
+                  <div className="tb-buyer-left">
+                    <div className="tb-buyer-label">BUYER :</div>
+                    <div className="tb-buyer-body">
+                      <div className="tb-buyer-name">{(customer?.name ?? "CUSTOMER").toUpperCase()}</div>
+                      {customer?.billing_address && (
+                        <div className="tb-buyer-addr">{customer.billing_address}</div>
+                      )}
+                      {customer?.phone && <div className="tb-buyer-addr">Ph: {customer.phone}</div>}
+                      <div className="tb-buyer-gstin">
+                        GSTIN: {invoice.customer_gstin_snapshot ?? "UNREGISTERED"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="tb-buyer-right">
+                    <div className="tb-meta-row">
+                      <div className="tb-meta-key">
+                        {invoice.doc_type === "delivery_challan"
+                          ? "CHALLAN NO"
+                          : invoice.doc_type === "credit_note"
+                            ? "CREDIT NOTE"
+                            : "INVOICE"}
+                      </div>
+                      <div className="tb-meta-val tb-meta-strong">{invoice.invoice_number}</div>
+                    </div>
+                    <div className="tb-meta-row">
+                      <div className="tb-meta-key">PO NO</div>
+                      <div className="tb-meta-val">
+                        {extra?.po_number ?? ""}
+                        {extra?.po_date ? ` (${formatSlashDate(extra.po_date)})` : ""}
+                      </div>
+                    </div>
+                    <div className="tb-meta-row tb-meta-last">
+                      <div className="tb-meta-key">DC NO</div>
+                      <div className="tb-meta-val">
+                        {[extra?.transport_name, extra?.vehicle_no].filter(Boolean).join(" / ")}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <table className="tb-items-table">
+                  <thead>
+                    <tr>
+                      <th className="tb-col-sn">S.N</th>
+                      <th className="tb-col-desc">DESCRIPTION OF GOODS</th>
+                      <th className="tb-col-qty">QUANTITY</th>
+                      <th className="tb-col-rate">RATE</th>
+                      <th className="tb-col-amt">AMOUNT</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoice.items.map((item, idx) => (
+                      <tr key={item.id} className="tb-item-row">
+                        <td className="tb-center">{idx + 1}</td>
+                        <td className="tb-desc">{item.description.toUpperCase()}</td>
+                        <td className="tb-num">{item.quantity}</td>
+                        <td className="tb-num">{fmtPlain2(item.unit_price)}</td>
+                        <td className="tb-num">{fmtPlain2(item.taxable_amount)}</td>
+                      </tr>
+                    ))}
+                    {Array.from({ length: spacerCount }).map((_, idx) => (
+                      <tr key={`sp-${idx}`} className="tb-spacer-row">
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                      </tr>
+                    ))}
+                    <tr className="tb-subtotal-row">
+                      <td colSpan={4} />
+                      <td className="tb-num tb-bold">{fmtPlain2(invoice.taxable_amount)}</td>
+                    </tr>
+                    {isIntra ? (
+                      sortedRates.flatMap((rg) => (
+                        rg.rate === 0 && rg.cgst === 0 && rg.sgst === 0
+                          ? []
+                          : [
+                              <tr key={`cgst-${rg.rate}`} className="tb-tax-row">
+                                <td />
+                                <td className="tb-center tb-bold">OUTPUT CGST</td>
+                                <td className="tb-center tb-bold">{rg.rate / 2}%</td>
+                                <td />
+                                <td className="tb-num tb-bold">{fmtPlain2(rg.cgst)}</td>
+                              </tr>,
+                              <tr key={`sgst-${rg.rate}`} className="tb-tax-row">
+                                <td />
+                                <td className="tb-center tb-bold">OUTPUT SGST</td>
+                                <td className="tb-center tb-bold">{rg.rate / 2}%</td>
+                                <td />
+                                <td className="tb-num tb-bold">{fmtPlain2(rg.sgst)}</td>
+                              </tr>,
+                            ]
+                      ))
+                    ) : (
+                      sortedRates.map((rg) => (
+                        <tr key={`igst-${rg.rate}`} className="tb-tax-row">
+                          <td />
+                          <td className="tb-center tb-bold">OUTPUT IGST</td>
+                          <td className="tb-center tb-bold">{rg.rate}%</td>
+                          <td />
+                          <td className="tb-num tb-bold">{fmtPlain2(rg.igst)}</td>
+                        </tr>
+                      ))
+                    )}
+                    {invoice.round_off !== 0 && (
+                      <tr className="tb-tax-row">
+                        <td />
+                        <td className="tb-center tb-bold">ROUND OFF</td>
+                        <td />
+                        <td />
+                        <td className="tb-num tb-bold">{fmtPlain2(invoice.round_off)}</td>
+                      </tr>
+                    )}
+                    <tr className="tb-grand-row">
+                      <td colSpan={2} />
+                      <td colSpan={2} className="tb-total-label">TOTAL</td>
+                      <td className="tb-grand-val">{fmtPlain2(invoice.total_amount)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="tb-words-head">AMOUNT (IN WORDS)</div>
+                <div className="tb-words-val">{amountWords}</div>
+
+                <table className="tb-hsn-table">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2}>HSN/SAC</th>
+                      <th rowSpan={2}>TAXABLE<br />VALUE</th>
+                      {isIntra ? (
+                        <>
+                          <th colSpan={2}>CENTRAL TAX</th>
+                          <th colSpan={2}>STATE TAX</th>
+                        </>
+                      ) : (
+                        <th colSpan={2}>INTEGRATED TAX</th>
+                      )}
+                      <th rowSpan={2}>TOTAL<br />TAX AMOUNT</th>
+                    </tr>
+                    <tr>
+                      <th>RATE</th>
+                      <th>AMOUNT</th>
+                      {isIntra && (
+                        <>
+                          <th>RATE</th>
+                          <th>AMOUNT</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hsnRows.map((row) => {
+                      const rowTax = row.cgst + row.sgst + row.igst;
+                      return (
+                        <tr key={`${row.hsn}-${row.rate}`}>
+                          <td className="tb-center tb-bold">{row.hsn}</td>
+                          <td className="tb-num">{fmtPlain2(row.taxable)}</td>
+                          {isIntra ? (
+                            <>
+                              <td className="tb-center">{row.rate / 2}%</td>
+                              <td className="tb-num">{fmtPlain2(row.cgst)}</td>
+                              <td className="tb-center">{row.rate / 2}%</td>
+                              <td className="tb-num">{fmtPlain2(row.sgst)}</td>
+                            </>
+                          ) : (
+                            <>
+                              <td className="tb-center">{row.rate}%</td>
+                              <td className="tb-num">{fmtPlain2(row.igst)}</td>
+                            </>
+                          )}
+                          <td className="tb-num">{fmtPlain2(rowTax)}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="tb-hsn-total">
+                      <td className="tb-center tb-bold">TOTAL</td>
+                      <td className="tb-num tb-bold">{fmtPlain2(invoice.taxable_amount)}</td>
+                      {isIntra ? (
+                        <>
+                          <td />
+                          <td className="tb-num tb-bold">{fmtPlain2(invoice.cgst_amount)}</td>
+                          <td />
+                          <td className="tb-num tb-bold">{fmtPlain2(invoice.sgst_amount)}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td />
+                          <td className="tb-num tb-bold">{fmtPlain2(invoice.igst_amount)}</td>
+                        </>
+                      )}
+                      <td className="tb-num tb-bold">{fmtPlain2(totalTax)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="tb-words-head">TAX CHARGEABLE (IN WORDS)</div>
+                <div className="tb-words-val">{taxWords}</div>
+
+                <div className="tb-sign-row">
+                  <div className="tb-sign-left">CUSTOMER SEAL AND SIGNATURE</div>
+                  <div className="tb-sign-right">
+                    <div className="tb-sign-for">
+                      FOR. <strong>{state.company.legal_name.toUpperCase()}</strong>
+                    </div>
+                    {(branding.stampDataUrl || branding.signatureDataUrl) && (
+                      <div className="tb-sign-images">
+                        {branding.stampDataUrl && (
+                          <img src={branding.stampDataUrl} alt="Stamp" style={{ maxHeight: 52, objectFit: "contain" }} />
+                        )}
+                        {branding.signatureDataUrl && (
+                          <img src={branding.signatureDataUrl} alt="Signature" style={{ maxHeight: 40, objectFit: "contain" }} />
+                        )}
+                      </div>
+                    )}
+                    <div className="tb-sign-auth">AUTHORISED SIGNATORY</div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+          return (
           <div
             key={copyKey}
             className={`invoice-paper ${format === "thermal" ? "thermal" : `theme-${branding.theme}`} ${copyIdx < copiesToRender.length - 1 ? "print-page-break" : ""}`}
@@ -224,24 +552,20 @@ export function InvoicePrintModal({
           >
             <div className="invoice-paper-head">
               <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-                {branding.showLogo && format === "a4" && (
-                  branding.logoDataUrl ? (
-                    <img
-                      src={branding.logoDataUrl}
-                      alt="Company logo"
-                      style={{
-                        width: 48,
-                        height: 48,
-                        objectFit: "contain",
-                        borderRadius: 8,
-                        background: "#fff",
-                        padding: 2,
-                        flexShrink: 0,
-                      }}
-                    />
-                  ) : (
-                    <BrandLogo size={46} />
-                  )
+                {branding.showLogo && branding.logoDataUrl && format === "a4" && (
+                  <img
+                    src={branding.logoDataUrl}
+                    alt="Company logo"
+                    style={{
+                      width: 48,
+                      height: 48,
+                      objectFit: "contain",
+                      borderRadius: 8,
+                      background: "#fff",
+                      padding: 2,
+                      flexShrink: 0,
+                    }}
+                  />
                 )}
                 <div>
                   <h2>{state.company.legal_name}</h2>
@@ -269,8 +593,15 @@ export function InvoicePrintModal({
                     ESTIMATE / NOT A TAX INVOICE
                   </div>
                 )}
-                <div className="mono" style={{ marginTop: 4, fontWeight: 700 }}>
-                  {invoice.invoice_number}
+                <div style={{ marginTop: 4, fontSize: 12.5 }}>
+                  <strong>
+                    {invoice.doc_type === "delivery_challan"
+                      ? "Challan No: "
+                      : invoice.doc_type === "credit_note"
+                        ? "Credit Note No: "
+                        : "Bill / Invoice No: "}
+                  </strong>
+                  <span className="mono" style={{ fontWeight: 700 }}>{invoice.invoice_number}</span>
                 </div>
                 <div style={{ fontSize: 12, marginTop: 2 }}>
                   Date: {formatDate(invoice.invoice_date)}
@@ -576,7 +907,8 @@ export function InvoicePrintModal({
               </div>
             </div>
           </div>
-          ))}
+          );
+          })}
         </div>
 
         <div className="modal-footer no-print" style={{ flexWrap: "wrap" }}>
@@ -596,6 +928,18 @@ export function InvoicePrintModal({
               <option value="part_delivered">Part Delivered</option>
               <option value="delivered">Delivered</option>
             </select>
+            {invoice.status !== "cancelled" && onEditInvoice && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  onEditInvoice(invoice);
+                  onClose();
+                }}
+              >
+                <Pencil size={13} /> Edit
+              </button>
+            )}
             {canCancel && invoice.doc_type === "tax_invoice" && invoice.status === "finalized" && onIssueCreditNote && (
               <button
                 type="button"
@@ -648,8 +992,8 @@ export function InvoicePrintModal({
         </div>
       </div>
       {showShippingLabel && (
-        <div className="modal-backdrop">
-          <div className="modal" style={{ maxWidth: 460 }}>
+        <div className="modal-backdrop" onClick={() => setShowShippingLabel(false)}>
+          <div className="modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header no-print">
               <h3>Parcel / Courier Shipping Label</h3>
               <button type="button" className="btn btn-sm" onClick={() => setShowShippingLabel(false)}><X size={15} /></button>
@@ -658,7 +1002,10 @@ export function InvoicePrintModal({
               <div className="invoice-paper" style={{ border: "2px solid #0f172a", padding: 18 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #0f172a", paddingBottom: 8, marginBottom: 12 }}>
                   <strong style={{ fontSize: 16, letterSpacing: "0.04em" }}>PARCEL / DISPATCH</strong>
-                  <span className="mono" style={{ fontWeight: 700 }}>{invoice.invoice_number}</span>
+                  <span style={{ fontSize: 12 }}>
+                    <strong>Bill No: </strong>
+                    <span className="mono" style={{ fontWeight: 700 }}>{invoice.invoice_number}</span>
+                  </span>
                 </div>
                 <div style={{ marginBottom: 14 }}>
                   <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: "uppercase", color: "#64748b" }}>Deliver To:</div>
@@ -711,8 +1058,8 @@ export function InvoiceBulkPrintModal({ invoices, state, onClose }: InvoiceBulkP
   const [copyKey, setCopyKey] = useState<Exclude<GstCopyMode, "all3">>("original");
   const branding = state.invoiceBranding;
   return (
-    <div className="modal-backdrop">
-      <div className="modal wide">
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header no-print">
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <h3>Bulk Print — {invoices.length} Document(s)</h3>

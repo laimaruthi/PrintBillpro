@@ -1,3 +1,4 @@
+import { createDefaultDocumentSeries } from "./numbering";
 import { createSeedState } from "./seed";
 import type { LocalState } from "./types";
 
@@ -33,6 +34,20 @@ export function loadLocalState(): LocalState {
       vendorPayments: parsed.vendorPayments ?? seed.vendorPayments,
       purchaseOrders: parsed.purchaseOrders ?? seed.purchaseOrders,
       nextPoSeq: parsed.nextPoSeq ?? seed.nextPoSeq,
+      documentSeries: (() => {
+        const mergedSeries = {
+          ...createDefaultDocumentSeries(),
+          ...(parsed.documentSeries ?? seed.documentSeries),
+        };
+        // Fix older default INV + Branch + Device (19 chars > GST 16-char limit) -> HO/P1/2627/XXXX (15 chars)
+        const inv = mergedSeries.tax_invoice;
+        if (inv.prefix === "INV" && inv.includeBranch && inv.includeDevice) {
+          mergedSeries.tax_invoice = { ...inv, prefix: "" };
+        }
+        return mergedSeries;
+      })(),
+      receiptNumbers: parsed.receiptNumbers ?? seed.receiptNumbers,
+      vendorPaymentNumbers: parsed.vendorPaymentNumbers ?? seed.vendorPaymentNumbers,
       jobActualCosts: parsed.jobActualCosts ?? seed.jobActualCosts,
       recurringInvoices: parsed.recurringInvoices ?? seed.recurringInvoices,
       materialSkus: parsed.materialSkus ?? seed.materialSkus,
@@ -75,6 +90,15 @@ export function loadLocalState(): LocalState {
       reconciledVoucherIds: parsed.reconciledVoucherIds ?? seed.reconciledVoucherIds,
       jobFiles: parsed.jobFiles ?? seed.jobFiles,
       auditLogs: parsed.auditLogs ?? seed.auditLogs,
+      autoPress: parsed.autoPress
+        ? {
+            parts: parsed.autoPress.parts ?? seed.autoPress.parts,
+            inwardDcs: parsed.autoPress.inwardDcs ?? seed.autoPress.inwardDcs,
+            dies: parsed.autoPress.dies ?? seed.autoPress.dies,
+            productionLogs: parsed.autoPress.productionLogs ?? seed.autoPress.productionLogs,
+            outwardDcs: parsed.autoPress.outwardDcs ?? seed.autoPress.outwardDcs,
+          }
+        : seed.autoPress,
       jobs: (parsed.jobs ?? seed.jobs).map((j) => ({
         ...j,
         delivered_qty: j.delivered_qty ?? (j.status === "delivered" ? j.quantity : 0),
@@ -150,6 +174,12 @@ export function parseJsonBackup(rawText: string): { ok: true; state: LocalState 
       vendorPayments: parsed.vendorPayments ?? [],
       purchaseOrders: parsed.purchaseOrders ?? [],
       nextPoSeq: parsed.nextPoSeq ?? 1,
+      documentSeries: {
+        ...createDefaultDocumentSeries(),
+        ...(parsed.documentSeries ?? {}),
+      },
+      receiptNumbers: parsed.receiptNumbers ?? {},
+      vendorPaymentNumbers: parsed.vendorPaymentNumbers ?? {},
       jobActualCosts: parsed.jobActualCosts ?? {},
       recurringInvoices: parsed.recurringInvoices ?? [],
       materialSkus: parsed.materialSkus ?? {},
@@ -162,6 +192,7 @@ export function parseJsonBackup(rawText: string): { ok: true; state: LocalState 
       stockTransfers: parsed.stockTransfers ?? [],
       reconciledVoucherIds: parsed.reconciledVoucherIds ?? [],
       dismissedNotificationIds: parsed.dismissedNotificationIds ?? [],
+      autoPress: parsed.autoPress ?? seed.autoPress,
     };
     return { ok: true, state: merged };
   } catch {

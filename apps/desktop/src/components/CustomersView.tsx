@@ -371,11 +371,11 @@ export function CustomersView({
 
         let running = statementCustomer.opening_balance;
   return (
-          <div className="modal-backdrop">
-            <div className="modal wide">
+          <div className="modal-backdrop" onClick={() => setStatementCustomer(null)}>
+            <div className="modal wide" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header no-print">
                 <h3>Customer Ledger Statement — {statementCustomer.name}</h3>
-                <button type="button" className="btn btn-sm" onClick={() => setStatementCustomer(null)}>
+                <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setStatementCustomer(null)}>
                   <X size={15} />
                 </button>
               </div>
@@ -441,11 +441,11 @@ export function CustomersView({
       })()}
 
       {showModal && (
-        <div className="modal-backdrop">
-          <form className="modal" onSubmit={handleSave}>
+        <div className="modal-backdrop" onClick={() => setShowModal(false)}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
             <div className="modal-header">
               <h3>{editingCustomer ? `Edit Customer — ${editingCustomer.name}` : "Add Customer / Party"}</h3>
-              <button type="button" className="btn btn-sm" onClick={() => setShowModal(false)}>
+              <button type="button" className="btn btn-sm" aria-label="Close" title="Close" onClick={() => setShowModal(false)}>
                 <X size={15} />
               </button>
             </div>

@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PrintBill Pro — Billing Software Comparison Report (India 2026)</title>
+<style>
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm 12mm;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    color: #0f172a;
+    background: #fff;
+    font-size: 9.2pt;
+    line-height: 1.4;
+  }
+  .page {
+    page-break-after: always;
+    break-after: page;
+  }
+  .page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #312e81 65%, #4f46e5 100%);
+    color: #fff;
+    padding: 20px 24px;
+    border-radius: 12px;
+    margin-bottom: 14px;
+  }
+  .hero-badge {
+    display: inline-block;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(255,255,255,0.16);
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  .hero h1 {
+    margin: 0 0 6px;
+    font-size: 19pt;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+  }
+  .hero p {
+    margin: 0;
+    font-size: 9.5pt;
+    color: #e0e7ff;
+  }
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.8pt;
+    color: #64748b;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+  h2 {
+    font-size: 12.5pt;
+    margin: 12px 0 6px;
+    color: #1e293b;
+    border-left: 4px solid #4f46e5;
+    padding-left: 8px;
+  }
+  h3 {
+    font-size: 10pt;
+    margin: 0 0 4px;
+    color: #0f172a;
+  }
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 9px 11px;
+  }
+  .kpi .lbl { font-size: 7.3pt; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.04em; }
+  .kpi .val { font-size: 13pt; font-weight: 800; color: #0f172a; margin-top: 2px; }
+  .kpi .sub { font-size: 7.3pt; color: #475569; margin-top: 1px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 5px;
+    font-size: 7.9pt;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 3.6px 5.5px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #0f172a;
+    color: #fff;
+    font-weight: 700;
+    font-size: 7.5pt;
+    letter-spacing: 0.02em;
+  }
+  tr:nth-child(even) td { background: #f8fafc; }
+  td.pbp, th.pbp {
+    background: #eef2ff !important;
+    color: #1e1b4b;
+    font-weight: 700;
+  }
+  th.pbp {
+    background: #4f46e5 !important;
+    color: #fff !important;
+  }
+  .center { text-align: center; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .yes { color: #059669; font-weight: 800; }
+  .part { color: #d97706; font-weight: 700; }
+  .no { color: #dc2626; font-weight: 700; }
+  .card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .sw-card {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    break-inside: avoid;
+  }
+  .sw-card.highlight {
+    grid-column: span 2;
+    border: 1.5px solid #4f46e5;
+    background: #f5f3ff;
+  }
+  .sw-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+  }
+  .price-tag {
+    font-size: 7.5pt;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .price-tag.indigo {
+    background: #4f46e5;
+    color: #fff;
+  }
+  .cols-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  ul {
+    margin: 2px 0 0;
+    padding-left: 14px;
+    font-size: 7.7pt;
+    line-height: 1.38;
+  }
+  li { margin-bottom: 2px; }
+  .pro-title { font-size: 7.3pt; font-weight: 800; color: #059669; text-transform: uppercase; letter-spacing: 0.04em; }
+  .con-title { font-size: 7.3pt; font-weight: 800; color: #dc2626; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tier-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 8px 0 12px;
+  }
+  .tier {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px;
+    background: #fff;
+  }
+  .tier.best {
+    border-color: #4f46e5;
+    background: #eef2ff;
+  }
+  .tier .name { font-size: 10pt; font-weight: 800; color: #0f172a; }
+  .tier .price { font-size: 16pt; font-weight: 800; color: #4f46e5; margin: 4px 0 2px; }
+  .tier .per { font-size: 7.5pt; color: #475569; margin-bottom: 6px; }
+  .callout {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-left: 4px solid #059669;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 8.4pt;
+    margin-top: 10px;
+  }
+  .note {
+    font-size: 7.2pt;
+    color: #64748b;
+    margin-top: 8px;
+    line-height: 1.35;
+  }
+  .footer {
+    margin-top: 10px;
+    padding-top: 5px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.2pt;
+    color: #64748b;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 115px 1fr 78px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 8pt;
+  }
+  .bar-track {
+    background: #e2e8f0;
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #64748b;
+  }
+  .bar-fill.pbp { background: #4f46e5; }
+  .bar-fill.high { background: #dc2626; }
+  .bar-fill.mid { background: #d97706; }
+</style>
+</head>
+<body>
+
+<!-- ==================== PAGE 1 ==================== -->
+<div class="page">
+  <div class="hero">
+    <div class="hero-badge">Market & Pricing Analysis • India GST • December 2026</div>
+    <h1>PrintBill Pro vs. Top Indian Billing Software</h1>
+    <p>Detailed cost comparison, feature-by-feature matrix, real benefits & drawbacks, and 3-year Total Cost of Ownership (TCO) for printing presses & MSMEs.</p>
+  </div>
+
+  <div class="meta-row">
+    <span><strong>Prepared For:</strong> PrintBill Pro Product & Pricing Strategy</span>
+    <span><strong>Competitors:</strong> TallyPrime • Vyapar • myBillBook • Zoho Books • BUSY • Marg ERP</span>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi">
+      <div class="lbl">PrintBill Pro Target</div>
+      <div class="val">₹4,999–9,999/yr</div>
+      <div class="sub">Recommended SaaS plans</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">TallyPrime 3-Yr Cost</div>
+      <div class="val">₹31,500+</div>
+      <div class="sub">Silver 1-PC (+18% GST)</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Zoho Books 3-Yr Cost</div>
+      <div class="val">₹26,964–53,964</div>
+      <div class="sub">Std/Prof (+18% GST)</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Print-Shop Fit</div>
+      <div class="val">100% Built-in</div>
+      <div class="sub">Estimator + Jobs + GST</div>
+    </div>
+  </div>
+
+  <h2>1. Pricing Comparison (India Market — Excl. 18% GST)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:16%;">Software</th>
+        <th style="width:14%;">License Model</th>
+        <th style="width:20%;">Entry / Single-User</th>
+        <th style="width:22%;">Mid / Multi-User</th>
+        <th style="width:14%;">Annual Renewal</th>
+        <th class="num" style="width:14%;">3-Yr Est. (1 PC)*</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="pbp">PrintBill Pro<br><span style="font-size:6.8pt;font-weight:500;">(Recommended)</span></td>
+        <td class="pbp">Annual SaaS Key<br>(Offline + Cloud)</td>
+        <td class="pbp">Starter: ₹2,999 / yr<br>Growth: ₹5,999 / yr</td>
+        <td class="pbp">Pro (Full + Tally/TDS):<br>₹9,999 / yr</td>
+        <td class="pbp">Same annual plan<br>(No surprise AMC)</td>
+        <td class="pbp num">₹8,997 – ₹17,997<br><span style="font-size:6.8pt;">(Pro: ₹29,997)</span></td>
+      </tr>
+      <tr>
+        <td><strong>TallyPrime</strong></td>
+        <td>Perpetual or Rental</td>
+        <td>Silver (1 PC): ₹22,500<br>Rental: ₹750/mo (₹8,100/yr)</td>
+        <td>Gold (Multi-user LAN):<br>₹67,500 (Rental ₹24,300/yr)</td>
+        <td>TSS: ₹4,500/yr (Silver)<br>₹13,500/yr (Gold)</td>
+        <td class="num">₹31,500 (Buy)<br>₹24,300 (Rent)</td>
+      </tr>
+      <tr>
+        <td><strong>Vyapar</strong></td>
+        <td>Annual / 3-Yr Sub.</td>
+        <td>Mobile Silver: ~₹699/yr<br>Desktop Silver: ~₹3,399–3,799/yr</td>
+        <td>Desktop Gold: ~₹4,099/yr<br>Combo Gold: ~₹4,299–4,799/yr</td>
+        <td>Included in sub.<br>(3-Yr saves ~15–20%)</td>
+        <td class="num">₹8,599 – ₹9,899<br><span style="font-size:6.8pt;">(3-Yr promo pack)</span></td>
+      </tr>
+      <tr>
+        <td><strong>myBillBook</strong></td>
+        <td>Freemium + Annual</td>
+        <td>Free basic tier;<br>Paid starts ~₹199/mo</td>
+        <td>Pro / Pro Max variants<br>(multi-user / multi-branch)</td>
+        <td>Annual subscription<br>(18% GST extra)</td>
+        <td class="num">₹7,164+<br><span style="font-size:6.8pt;">(Entry paid)</span></td>
+      </tr>
+      <tr>
+        <td><strong>Zoho Books</strong></td>
+        <td>Cloud SaaS (Annual)</td>
+        <td>Free (&lt;₹25L turnover);<br>Standard: ₹749/mo (3 users)</td>
+        <td>Professional: ₹1,499/mo (5u)<br>Premium: ₹2,999/mo (10u)</td>
+        <td>Recurring annual<br>(18% GST extra)</td>
+        <td class="num">₹26,964 (Std)<br>₹53,964 (Prof)</td>
+      </tr>
+      <tr>
+        <td><strong>BUSY</strong></td>
+        <td>Perpetual (BUSY 21)<br>or Term (Magic)</td>
+        <td>Magic Smart (GST): ₹8,000/yr<br>BUSY 21 Basic: ₹11,000</td>
+        <td>BUSY 21 Std: ₹16,500<br>Enterprise: ₹22,000</td>
+        <td>BLS: ₹4,000 – ₹7,500/yr<br>(for updates/GST)</td>
+        <td class="num">₹24,000 (Magic)<br>₹24,500+ (Std)</td>
+      </tr>
+      <tr>
+        <td><strong>Marg ERP 9+</strong></td>
+        <td>Perpetual + ARC</td>
+        <td>Nano: ₹5,550<br>Basic: ₹10,300</td>
+        <td>Silver: ₹13,900<br>Gold (Unlim.): ₹26,000</td>
+        <td>ARC: ₹2,400 – ₹9,550/yr<br>(Cloud extra)</td>
+        <td class="num">₹18,280 (Basic)<br>₹23,460 (Silver)</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="note">*Indicative public India pricing sourced Dec 2026; excludes 18% GST and optional add-on services (SMS/WhatsApp credits, extra cloud seats, GST GSP packs). Vyapar offers promotional 3-year bundles; perpetual software 3-year estimates assume Purchase + 2 years of renewal/TSS/BLS/ARC. PrintBill Pro prices are suggested commercial launch tiers.</div>
+
+  <h2>2. Why Printing Presses Need Specialized Billing Software</h2>
+  <div class="cols-2" style="margin-top:6px;">
+    <div class="sw-card">
+      <h3>What General Apps Miss for Press Owners</h3>
+      <ul>
+        <li>No Offset/Digital/Flex sq.ft./Packaging <strong>live job costing estimator</strong>.</li>
+        <li>No <strong>job card pipeline</strong> (Designing → Printing → Finishing → Ready).</li>
+        <li>No <strong>part-delivery quantity progress</strong> or customer advance adjustment per job.</li>
+        <li>No <strong>artwork / proof PDF attachment</strong> or shop-floor QR ticket.</li>
+        <li>No <strong>machine-wise load tracking</strong> (Heidelberg, Konica, Star Flex).</li>
+        <li>Press owners end up juggling <strong>Excel + WhatsApp + Tally</strong> separately.</li>
+      </ul>
+    </div>
+    <div class="sw-card" style="background:#eef2ff;border-color:#c7d2fe;">
+      <h3>PrintBill Pro's Core Selling Pitch</h3>
+      <ul>
+        <li><strong>"Run your whole press shop in one app"</strong> — quote, estimate, job card, part delivery, advance, GST bill, stock, and payroll together.</li>
+        <li><strong>Works offline + syncs online</strong> — billing counter never stops if internet drops; owner views cloud dashboard anywhere.</li>
+        <li><strong>CA-ready exports</strong> — send one Tally XML + GSTR-1/2B/3B/Table 13 pack to your CA every month instead of replacing your CA's Tally.</li>
+        <li><strong>Exact Tally Box print theme</strong> — matches classic Indian boxed press GST bills with HSN tax split & amount in words.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>PrintBill Pro • Competitive Analysis Report</span>
+    <span>Page 1 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2 ==================== -->
+<div class="page">
+  <div class="meta-row">
+    <span><strong>PrintBill Pro</strong> — Feature-by-Feature Matrix</span>
+    <span>Legend: <span class="yes">✓ Built-in</span> • <span class="part">◐ Partial / Add-on</span> • <span class="no">✗ Missing</span></span>
+  </div>
+
+  <h2>3. Full Feature Comparison Matrix</h2>
+  <table style="font-size:7.35pt;">
+    <thead>
+      <tr>
+        <th style="width:27%;padding:3.8px 5px;">Feature / Capability</th>
+        <th class="pbp center" style="width:11%;padding:3.8px 4px;">PrintBill Pro</th>
+        <th class="center" style="width:10.5%;padding:3.8px 4px;">TallyPrime</th>
+        <th class="center" style="width:10%;padding:3.8px 4px;">Vyapar</th>
+        <th class="center" style="width:10.5%;padding:3.8px 4px;">myBillBook</th>
+        <th class="center" style="width:10.5%;padding:3.8px 4px;">Zoho Books</th>
+        <th class="center" style="width:10%;padding:3.8px 4px;">BUSY</th>
+        <th class="center" style="width:10.5%;padding:3.8px 4px;">Marg ERP</th>
+      </tr>
+    </thead>
+    <tbody style="line-height:1.25;">
+      <tr><td><strong>Offline-First Desktop Billing</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐</td><td class="center no">✗ (Cloud)</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Live Cloud Sync & Owner Dashboard</strong></td><td class="pbp center yes">✓*</td><td class="center part">◐ TSS/Add</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐ Cloud</td><td class="center part">◐ Cloud</td></tr>
+      <tr><td><strong>Press Estimator (Offset/Flex/Digital)</strong></td><td class="pbp center yes">✓</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td></tr>
+      <tr><td><strong>Job Cards, Machine & Status Pipeline</strong></td><td class="pbp center yes">✓</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td></tr>
+      <tr><td><strong>Part-Delivery Progress & Job Advances</strong></td><td class="pbp center yes">✓</td><td class="center part">◐ Manual</td><td class="center no">✗</td><td class="center no">✗</td><td class="center part">◐ Retainer</td><td class="center part">◐ Manual</td><td class="center part">◐ Manual</td></tr>
+      <tr><td><strong>Artwork / Proof Files & QR Job Ticket</strong></td><td class="pbp center yes">✓</td><td class="center no">✗</td><td class="center no">✗</td><td class="center no">✗</td><td class="center part">◐ Attach</td><td class="center no">✗</td><td class="center no">✗</td></tr>
+      <tr><td><strong>Job Profitability (Actual vs Estimate)</strong></td><td class="pbp center yes">✓</td><td class="center part">◐ Cost Ctr</td><td class="center no">✗</td><td class="center no">✗</td><td class="center part">◐ Projects</td><td class="center part">◐ Jobwork</td><td class="center no">✗</td></tr>
+      <tr><td><strong>13 Separate Bill Series + FY Auto-Reset</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center part">◐ Limited</td><td class="center part">◐ Limited</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Custom Decimal GST % (0–100%)</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center part">◐ Slabs</td><td class="center part">◐ Slabs</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Multiple Invoice Themes + Tally Box</strong></td><td class="pbp center yes">✓ (5 + 80mm)</td><td class="center part">◐ 1 + TDL</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐ Config</td><td class="center part">◐ Config</td></tr>
+      <tr><td><strong>Custom Logo, Stamp & Sign (App-Free)</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>UPI QR + WhatsApp Share & Reminders</strong></td><td class="pbp center yes">✓</td><td class="center part">◐ Paid/Ext</td><td class="center yes">✓ (Gold)</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐ Add-on</td><td class="center part">◐ Add-on</td></tr>
+      <tr><td><strong>GSTR-1/2B/3B/Table 13 + HSN Summary</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Direct Govt. GST / E-Invoice Live API</strong></td><td class="pbp center part">◐ JSON Only</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Export to TallyPrime XML</strong></td><td class="pbp center yes">✓</td><td class="center yes">Native</td><td class="center yes">✓ (Gold)</td><td class="center part">◐</td><td class="center part">◐ CSV</td><td class="center part">◐ CSV/XML</td><td class="center part">◐</td></tr>
+      <tr><td><strong>Double-Entry, P&L, Balance Sheet, Recon</strong></td><td class="pbp center yes">✓ (Pro)</td><td class="center yes">✓</td><td class="center part">◐ Basic</td><td class="center part">◐ Basic</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>TDS, Payroll, Attendance & Payslips</strong></td><td class="pbp center yes">✓ (Pro)</td><td class="center yes">✓</td><td class="center no">✗</td><td class="center no">✗</td><td class="center part">◐ Add-on</td><td class="center part">◐ TDS/Pay</td><td class="center part">◐ Add-on</td></tr>
+      <tr><td><strong>Multi-Branch + Inter-Branch Transfer</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓ (Gold)</td><td class="center part">◐ Firms</td><td class="center yes">✓ (Max)</td><td class="center yes">✓ (Elite)</td><td class="center yes">✓ (Ent.)</td><td class="center yes">✓ (Gold)</td></tr>
+      <tr><td><strong>Vendors, PO → Auto Bill (ITC) & Stock</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center part">◐</td><td class="center part">◐</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Bulk CSV Import / Excel-Safe Export</strong></td><td class="pbp center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td></tr>
+      <tr><td><strong>Recurring Bills & Shipping Labels</strong></td><td class="pbp center yes">✓</td><td class="center part">◐</td><td class="center part">◐</td><td class="center part">◐</td><td class="center yes">✓</td><td class="center part">◐</td><td class="center part">◐</td></tr>
+      <tr><td><strong>Regional Languages (HI/TA/MR/TE)</strong></td><td class="pbp center yes">✓ (5)</td><td class="center part">◐</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐</td><td class="center part">◐</td><td class="center part">◐</td></tr>
+      <tr><td><strong>Android / iOS Native Mobile App</strong></td><td class="pbp center no">✗ (Web)</td><td class="center no">✗ (Web)</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center yes">✓</td><td class="center part">◐</td><td class="center part">◐</td></tr>
+      <tr><td><strong>Own Offline ECDSA Plan Key Generator</strong></td><td class="pbp center yes">✓</td><td class="center no">Vendor</td><td class="center no">Vendor</td><td class="center no">Vendor</td><td class="center no">Vendor</td><td class="center no">Vendor</td><td class="center no">Vendor</td></tr>
+    </tbody>
+  </table>
+  <div class="note">*PrintBill Pro's live cloud sync, Supabase PostgreSQL/Auth/Storage, live GST GSP E-Invoice/E-Way API submission, and compiled Windows .exe installer (Tauri v2 config is already scaffolded) require final production credentials/build tooling before commercial rollout.</div>
+
+  <div class="callout">
+    <strong>Bottom-Line Feature Verdict:</strong> For <em>general retail or CA statutory audits</em>, <strong>TallyPrime</strong> and <strong>Zoho Books</strong> remain the mature market standards. For <em>printing presses, flex/signage shops, and packaging units</em>, <strong>PrintBill Pro</strong> covers far more daily shop-floor workflows out of the box—eliminating separate Excel estimators, manual job registers, and WhatsApp follow-up sheets.
+  </div>
+
+  <div class="footer">
+    <span>PrintBill Pro • Feature Comparison Matrix</span>
+    <span>Page 2 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 3 ==================== -->
+<div class="page">
+  <div class="meta-row">
+    <span><strong>Benefits & Drawbacks</strong> — Honest Side-by-Side Assessment</span>
+    <span>Includes real strengths & current gaps</span>
+  </div>
+
+  <h2>4. Benefits & Drawbacks of Each Software</h2>
+  <div class="card-grid">
+    <div class="sw-card highlight">
+      <div class="sw-head">
+        <h3>PrintBill Pro (Your Software)</h3>
+        <span class="price-tag indigo">Target: ₹2,999 – ₹9,999 / yr</span>
+      </div>
+      <div class="cols-2">
+        <div>
+          <div class="pro-title">✓ Key Benefits</div>
+          <ul>
+            <li>Purpose-built for <strong>printing presses</strong> (Offset, Digital, Flex sq.ft., Packaging estimator, Job Cards, Machine Load, Artwork files, QR tickets).</li>
+            <li><strong>Part-delivery tracking & advance adjustment</strong> built natively into jobs & bills.</li>
+            <li><strong>Offline-first + online owner dashboard</strong> with multi-branch stock transfers.</li>
+            <li><strong>13 separate GST bill series</strong> + April 1 auto-reset + GSTR-1 Table 13 serial summary.</li>
+            <li><strong>5 invoice themes</strong> (incl. exact boxed Tally Press format) + custom logo/stamp/sign + custom decimal GST %.</li>
+            <li>Includes <strong>TallyPrime XML export, Double-entry, TDS, Payroll, Attendance, Vendors, PO→Bill+Stock, Recurring Bills</strong>.</li>
+            <li>You own 100% of code, brand, customer data & ECDSA offline license generator.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="con-title">✗ Current Drawbacks / Launch Gaps</div>
+          <ul>
+            <li><strong>No native Windows .exe compiled yet</strong> (Tauri v2 config exists; needs Rust + C++ Build Tools).</li>
+            <li><strong>Cloud DB/Auth currently local API preview</strong> — live Supabase PostgreSQL, hashed passwords & Storage required for SaaS launch.</li>
+            <li><strong>E-Invoice / E-Way Bill outputs JSON only</strong> — direct Govt. IRP portal push needs a GST GSP API subscription.</li>
+            <li><strong>No native Android/iOS mobile app</strong> yet (mobile browsers can view cloud dashboard).</li>
+            <li><strong>No automated WhatsApp Business API</strong> yet (uses 1-click WhatsApp Web links).</li>
+            <li><strong>New brand</strong> — no existing CA ecosystem/trust yet (solved by Tally XML export!).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>TallyPrime</h3><span class="price-tag">₹22,500+ Silver / ₹67,500 Gold</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Universal CA acceptance across India & rock-solid statutory compliance.</li>
+        <li>Fast keyboard-first desktop accounting; direct E-Invoice/E-Way integration.</li>
+        <li>Huge dealer & TDL customization ecosystem.</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>High upfront cost (+ yearly TSS ₹4,500–₹13,500).</li>
+        <li>No print estimator, job cards, artwork files, or modern UI.</li>
+        <li>Remote cloud access & mobile owner dashboards need paid add-ons.</li>
+      </ul>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>Vyapar</h3><span class="price-tag">~₹3,399 – ₹4,799 / yr</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Very easy to learn; huge popularity among small Indian shops.</li>
+        <li>Strong Android + Desktop combo sync, UPI QR & WhatsApp reminders.</li>
+        <li>Affordable 3-year promotional bundles & Tally export (Gold).</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>No printing press job cards, estimator, machines, or artwork proofs.</li>
+        <li>Basic accounting only (no full TDS, payroll, attendance, or bank recon).</li>
+        <li>Limited flexibility for complex custom press workflows.</li>
+      </ul>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>myBillBook (FloBiz)</h3><span class="price-tag">Free / ~₹199+/mo</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Modern mobile-first UI; quick counter billing & barcode support.</li>
+        <li>Low entry cost with multi-language support & WhatsApp sharing.</li>
+        <li>Good for retail, kirana, and small wholesale traders.</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>Zero print-shop features (no sq.ft. flex calc, job pipeline, or part delivery).</li>
+        <li>Dependent on internet for full multi-device workflows.</li>
+        <li>Lighter accounting/statutory depth compared to Tally/Zoho.</li>
+      </ul>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>Zoho Books</h3><span class="price-tag">Free* / ₹749 – ₹7,999 / mo</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Best-in-class cloud UX, bank feeds, automation & recurring billing.</li>
+        <li>Free plan for businesses under ₹25 lakh turnover.</li>
+        <li>Direct GST filing, vendor portal, and strong multi-user roles.</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>100% online — cannot bill if shop internet goes down.</li>
+        <li>Gets expensive fast as users & branches grow (₹18k–₹96k/yr).</li>
+        <li>No print-specific job estimator or shop-floor production tracking.</li>
+      </ul>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>BUSY Accounting</h3><span class="price-tag">₹8,000/yr Magic • ₹16,500 Std</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Strong GST, configurable invoicing, inventory & batch/serial control.</li>
+        <li>Cheaper perpetual alternative to TallyPrime with solid job-work reports.</li>
+        <li>Supports multi-GSTIN & multi-branch in Enterprise edition.</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>Dated Windows-only UI; steeper learning curve for counter staff.</li>
+        <li>No modern cloud owner dashboard or press artwork/estimator tools.</li>
+        <li>Paid yearly BLS renewal (₹4,000–₹7,500) needed for GST updates.</li>
+      </ul>
+    </div>
+
+    <div class="sw-card">
+      <div class="sw-head"><h3>Marg ERP 9+</h3><span class="price-tag">₹5,550 – ₹26,000 + ARC</span></div>
+      <div class="pro-title">✓ Benefits</div>
+      <ul>
+        <li>Dominates pharma, FMCG & wholesale distribution with deep supply-chain control.</li>
+        <li>Very fast keyboard billing, batch/expiry & scheme management.</li>
+        <li>Flexible editions from Nano to unlimited Gold.</li>
+      </ul>
+      <div class="con-title" style="margin-top:4px;">✗ Drawbacks</div>
+      <ul>
+        <li>Complex, cluttered interface tailored to pharma/FMCG—not printing presses.</li>
+        <li>Annual ARC renewal (₹2,400–₹9,550) & cloud costs add up.</li>
+        <li>No print job cards, flex/offset estimator, or proof tracking.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>PrintBill Pro • Benefits & Drawbacks Analysis</span>
+    <span>Page 3 of 4</span>
+  </div>
+</div>
+
+<!-- ==================== PAGE 4 ==================== -->
+<div class="page">
+  <div class="meta-row">
+    <span><strong>Pricing Strategy & 3-Year TCO</strong></span>
+    <span>Recommended Go-To-Market Positioning</span>
+  </div>
+
+  <h2>5. Recommended PrintBill Pro Pricing Tiers</h2>
+  <div class="tier-grid">
+    <div class="tier">
+      <div class="name">Starter</div>
+      <div class="price">₹2,999</div>
+      <div class="per">per year + GST • 1 Branch, 1 PC</div>
+      <ul>
+        <li>Unlimited GST Invoices, Challans & Credit Notes</li>
+        <li>5 Themes (incl. Tally Box) & 80mm Thermal</li>
+        <li>13 Separate Bill Series + FY Auto-Reset</li>
+        <li>Customers, Ledger PDF & WhatsApp Reminders</li>
+        <li>Rate Card, CSV Import/Export & Local Backup</li>
+      </ul>
+    </div>
+    <div class="tier best">
+      <div class="name">Growth (Most Popular)</div>
+      <div class="price">₹5,999</div>
+      <div class="per">per year + GST • Up to 3 Branches, 3 PCs</div>
+      <ul>
+        <li>Everything in Starter +</li>
+        <li><strong>Press Job Estimator</strong> (Offset/Digital/Flex/Pkg)</li>
+        <li>Job Cards, Machines, Part Delivery & QR Tickets</li>
+        <li>Artwork Files, Job Profitability & Quotations</li>
+        <li>Inventory, Stock Transfer, Vendors & PO → Stock</li>
+        <li>Cloud Sync & Online Owner Dashboard</li>
+      </ul>
+    </div>
+    <div class="tier">
+      <div class="name">Pro (Full Suite)</div>
+      <div class="price">₹9,999</div>
+      <div class="per">per year + GST • Unlimited Branches/PCs</div>
+      <ul>
+        <li>Everything in Growth +</li>
+        <li>Double-Entry Accounting, Trial Balance & P&amp;L</li>
+        <li>Balance Sheet, Day/Cash Book & Bank Recon</li>
+        <li>TDS, Payroll, Attendance & Payslip PDF</li>
+        <li>TallyPrime XML + GSTR-1/2B/3B/Table 13</li>
+        <li>E-Invoice & E-Way Bill JSON Pack</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>6. 3-Year Total Cost of Ownership (Single Press / 1–3 Users)</h2>
+  <div class="sw-card" style="padding:12px 14px;">
+    <div class="bar-row"><span><strong>PrintBill Pro (Starter)</strong></span><div class="bar-track"><div class="bar-fill pbp" style="width:17%;"></div></div><span class="num"><strong>₹8,997</strong></span></div>
+    <div class="bar-row"><span><strong>Vyapar (Gold 3-Yr)</strong></span><div class="bar-track"><div class="bar-fill mid" style="width:18%;"></div></div><span class="num">₹9,899</span></div>
+    <div class="bar-row"><span><strong>PrintBill Pro (Growth)</strong></span><div class="bar-track"><div class="bar-fill pbp" style="width:33%;"></div></div><span class="num"><strong>₹17,997</strong></span></div>
+    <div class="bar-row"><span><strong>Marg ERP (Silver)</strong></span><div class="bar-track"><div class="bar-fill mid" style="width:43%;"></div></div><span class="num">₹23,460</span></div>
+    <div class="bar-row"><span><strong>BUSY (21 Standard)</strong></span><div class="bar-track"><div class="bar-fill mid" style="width:45%;"></div></div><span class="num">₹24,500+</span></div>
+    <div class="bar-row"><span><strong>Zoho Books (Standard)</strong></span><div class="bar-track"><div class="bar-fill high" style="width:50%;"></div></div><span class="num">₹26,964</span></div>
+    <div class="bar-row"><span><strong>PrintBill Pro (Pro)</strong></span><div class="bar-track"><div class="bar-fill pbp" style="width:56%;"></div></div><span class="num"><strong>₹29,997</strong></span></div>
+    <div class="bar-row"><span><strong>TallyPrime (Silver Buy)</strong></span><div class="bar-track"><div class="bar-fill high" style="width:58%;"></div></div><span class="num">₹31,500</span></div>
+    <div class="bar-row"><span><strong>Zoho Books (Prof.)</strong></span><div class="bar-track"><div class="bar-fill high" style="width:100%;"></div></div><span class="num">₹53,964</span></div>
+  </div>
+  <div class="note">All figures exclude 18% GST. For multi-user offices (5+ PCs), TallyPrime Gold jumps to ₹94,500+ over 3 years (₹67,500 + 2×₹13,500 TSS), making PrintBill Pro's unlimited Pro tier significantly more economical.</div>
+
+  <h2>7. Final Positioning & Action Plan</h2>
+  <div class="cols-2">
+    <div class="sw-card">
+      <h3>Best Way to Win Customers</h3>
+      <ul>
+        <li><strong>Don't fight Tally head-on</strong> — position PrintBill Pro as <em>"Your Printing Press Shop Floor + Billing App that sends 1 Tally XML file to your CA every month."</em></li>
+        <li>Lead demos with the <strong>Offset/Flex Estimator → Job Card → Part Delivery → Tally Box GST Bill</strong> flow (none of the 6 competitors can do this cleanly).</li>
+        <li>Offer a <strong>14-day full trial</strong> using your offline ECDSA license generator, then charge ₹5,999/yr (Growth) as your core moneymaker.</li>
+      </ul>
+    </div>
+    <div class="sw-card">
+      <h3>Top 4 Tasks Before Commercial Selling</h3>
+      <ul>
+        <li>1. Install Rust + C++ Build Tools and compile the Windows <code>.exe</code> installer via <code>apps/desktop/src-tauri</code>.</li>
+        <li>2. Connect live <strong>Supabase</strong> (PostgreSQL RLS + bcrypt/Auth + Storage) for real multi-tenant cloud sync.</li>
+        <li>3. Generate a fresh <strong>production ECDSA P-256 keypair</strong> in <code>tools/license-generator/</code> before issuing paid keys.</li>
+        <li>4. Add GST GSP API integration (optional add-on pack) for presses crossing the e-Invoice turnover threshold.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:12px;">
+    <strong>Which Software Should a Business Pick?</strong><br/>
+    • <strong>Printing Press / Flex / Packaging Shop:</strong> <strong>PrintBill Pro</strong> (only option with built-in estimator, job cards, part delivery &amp; GST Tally export).<br/>
+    • <strong>Pure CA / Statutory Audit Office:</strong> <strong>TallyPrime</strong> (universal standard) or <strong>Zoho Books</strong> (cloud automation).<br/>
+    • <strong>Small Retail / Kirana Shop on Phone:</strong> <strong>Vyapar</strong> or <strong>myBillBook</strong>.<br/>
+    • <strong>Pharma / FMCG Wholesale Distributor:</strong> <strong>Marg ERP 9+</strong> or <strong>BUSY</strong>.
+  </div>
+
+  <div class="note" style="margin-top:10px;">
+    <strong>Sources & Disclaimer:</strong> Competitor pricing reflects publicly listed indicative India rates gathered in December 2026 from official/partner sources (tallysolutions.com, itforsme.in, mybillbook.in, kcshah.com, busy.in, shubhventures.co.in, opdly.com, scalesaathi.in, pixelvile.com). Exact checkout prices vary by seasonal offers, renewals, and 18% GST. Verify live vendor quotes before publishing customer-facing brochures.
+  </div>
+
+  <div class="footer">
+    <span>PrintBill Pro • Pricing & Strategy Summary</span>
+    <span>Page 4 of 4</span>
+  </div>
+</div>
+
+</body>
+</html>

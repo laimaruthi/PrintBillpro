@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.1.0";
 export const DEFAULT_GITHUB_REPO = "laimaruthi/PrintBillpro";
 const STORAGE_KEY = "pbp_updater_settings_v1";
 

@@ -8,9 +8,9 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 };
 
 export const ROLE_ALLOWED_SECTIONS: Record<AppRole, NavSection[]> = {
-  owner: ["dashboard", "invoices", "jobs", "customers", "payments", "inventory", "accounting", "staff_salary", "sync"],
-  billing_operator: ["dashboard", "invoices", "jobs", "customers", "payments", "inventory"],
-  production: ["jobs", "customers", "inventory"],
+  owner: ["dashboard", "invoices", "auto_press", "jobs", "customers", "payments", "inventory", "accounting", "staff_salary", "sync"],
+  billing_operator: ["dashboard", "invoices", "auto_press", "jobs", "customers", "payments", "inventory"],
+  production: ["auto_press", "jobs", "customers", "inventory"],
 };
 
 export function getDeliveryMeta(status: DeliveryStatus): { label: string; badgeClass: string } {

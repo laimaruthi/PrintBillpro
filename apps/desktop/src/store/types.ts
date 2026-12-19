@@ -22,6 +22,7 @@ export type NavSection =
   | "inventory"
   | "accounting"
   | "staff_salary"
+  | "auto_press"
   | "sync";
 
 export type AppRole = "owner" | "billing_operator" | "production";
@@ -205,7 +206,7 @@ export interface NotificationSettings {
   soundEnabled: boolean;
 }
 
-export type InvoiceTheme = "classic" | "modern" | "minimal" | "accent";
+export type InvoiceTheme = "classic" | "modern" | "minimal" | "accent" | "tally_box";
 
 export interface InvoiceBranding {
   theme: InvoiceTheme;
@@ -325,6 +326,32 @@ export interface RateCardItem {
 
 export type ChequeStatus = "pending" | "deposited" | "cleared" | "bounced";
 
+export type DocumentSeriesKey =
+  | "tax_invoice"
+  | "bill_of_supply"
+  | "delivery_challan"
+  | "credit_note"
+  | "debit_note"
+  | "proforma"
+  | "quotation"
+  | "job"
+  | "purchase_order"
+  | "payment_receipt"
+  | "vendor_payment"
+  | "expense_bill"
+  | "voucher";
+
+export interface DocumentSeriesConfig {
+  prefix: string;
+  nextSeq: number;
+  padLength: number;
+  includeBranch: boolean;
+  includeDevice: boolean;
+  separator: "/" | "-";
+  fyCode: string;
+  autoResetFy: boolean;
+}
+
 export interface LocalState {
   company: Company;
   bankDetails: BankDetails;
@@ -343,6 +370,9 @@ export interface LocalState {
   vendorPayments: VendorPayment[];
   purchaseOrders: PurchaseOrder[];
   nextPoSeq: number;
+  documentSeries: Record<DocumentSeriesKey, DocumentSeriesConfig>;
+  receiptNumbers: Record<string, string>;
+  vendorPaymentNumbers: Record<string, string>;
   jobActualCosts: Record<string, JobActualCost>;
   recurringInvoices: RecurringInvoice[];
   materialSkus: Record<string, string>;
@@ -375,6 +405,109 @@ export interface LocalState {
   allocations: PaymentAllocation[];
   auditLogs: AuditLogEntry[];
   outbox: LocalOutboxEntry[];
+  autoPress: AutoPressData;
+}
+
+export type PressOperation =
+  | "blanking"
+  | "punching"
+  | "piercing"
+  | "bending"
+  | "drawing"
+  | "stamping"
+  | "welding"
+  | "assembly";
+
+export interface AutoPressPart {
+  id: string;
+  customer_id: string;
+  part_no: string;
+  part_name: string;
+  operation: PressOperation;
+  material_grade: string;
+  thickness_mm: number;
+  unit_weight_g: number;
+  hsn_sac_code: string;
+  rate: number;
+  gst_rate_percent: number;
+  drawing_rev: string;
+}
+
+export interface InwardMaterialDc {
+  id: string;
+  dc_no: string;
+  date: string;
+  customer_id: string;
+  material_desc: string;
+  heat_lot_no: string;
+  thickness_mm: number;
+  received_qty: number;
+  received_weight_kg: number;
+  returned_qty: number;
+  returned_weight_kg: number;
+  scrap_weight_kg: number;
+  status: "open" | "part_returned" | "closed";
+  notes: string;
+}
+
+export interface DieToolRecord {
+  id: string;
+  die_no: string;
+  die_name: string;
+  owner_type: "customer" | "own";
+  customer_id: string | null;
+  part_id: string | null;
+  cavities: number;
+  tonnage_required: string;
+  rack_location: string;
+  total_strokes: number;
+  maintenance_interval: number;
+  last_serviced_date: string;
+  status: "active" | "sharpening_due" | "under_repair";
+}
+
+export interface ShiftProductionLog {
+  id: string;
+  date: string;
+  shift: "Day" | "Night" | "A" | "B" | "C";
+  machine_name: string;
+  operator_name: string;
+  part_id: string;
+  die_id: string | null;
+  inward_dc_id: string | null;
+  strokes_run: number;
+  shift_hours?: number;
+  produced_qty: number;
+  ok_qty: number;
+  rejected_qty: number;
+  rework_qty: number;
+  scrap_weight_kg: number;
+  notes: string;
+}
+
+export interface OutwardDispatchDc {
+  id: string;
+  dc_no: string;
+  date: string;
+  customer_id: string;
+  po_no: string;
+  inward_dc_id: string | null;
+  vehicle_no: string;
+  heat_lot_no: string;
+  items: { part_id: string; description: string; hsn_sac_code: string; qty: number; rate: number; gst_rate_percent: number }[];
+  status: "pending_bill" | "billed";
+  billed_invoice_no: string | null;
+  pdi_status: "passed" | "hold" | "pending";
+  inspector_name: string;
+  notes: string;
+}
+
+export interface AutoPressData {
+  parts: AutoPressPart[];
+  inwardDcs: InwardMaterialDc[];
+  dies: DieToolRecord[];
+  productionLogs: ShiftProductionLog[];
+  outwardDcs: OutwardDispatchDc[];
 }
 
 export type { PrintJobType };

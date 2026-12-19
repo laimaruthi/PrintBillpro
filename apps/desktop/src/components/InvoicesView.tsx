@@ -3,16 +3,17 @@ import {
   calculateInvoiceTotals,
   formatInvoiceNumber,
   getIndianFinancialYear,
-  STANDARD_GST_RATES,
 } from "@press-billing/core";
 import type { Invoice, InvoiceItem, Job } from "@press-billing/schema";
-import { Copy, Download, Eye, Plus, Printer, Repeat, Trash2, X } from "lucide-react";
+import { Copy, Download, Eye, Pencil, Plus, Printer, Repeat, Trash2, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
+import { GstRateInput } from "./GstRateInput";
 import { InvoiceBulkPrintModal } from "./InvoicePrintModal";
 import { SearchInput } from "./SearchInput";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, getStateName, newUuid, STATE_OPTIONS } from "../store/format";
 import { getCustomerAdvanceAvailable, getDeliveryMeta } from "../store/helpers";
+import { getNextNumberFromState } from "../store/numbering";
 import { tr } from "../store/i18n";
 import { DEMO_IDS } from "../store/seed";
 import type { InvoiceExtraMeta, LocalState, RecurringInvoice } from "../store/types";
@@ -38,9 +39,12 @@ interface InvoicesViewProps {
   prefillJob: Job | null;
   prefillDocType?: Invoice["doc_type"];
   prefillRefInvoiceId?: string | null;
+  externalEditInvoice?: Invoice | null;
+  onClearExternalEdit?: () => void;
   onSetShowNewModal: (open: boolean) => void;
   onClearPrefillJob: () => void;
   onCreateInvoice: (invoice: Invoice, extra?: InvoiceExtraMeta) => void;
+  onUpdateInvoice: (invoice: Invoice, extra?: InvoiceExtraMeta) => void;
   onAddRecurring: (rec: RecurringInvoice) => void;
   onDeleteRecurring: (recId: string) => void;
   onGenerateRecurring: (rec: RecurringInvoice) => void;
@@ -76,9 +80,12 @@ export function InvoicesView({
   prefillJob,
   prefillDocType,
   prefillRefInvoiceId,
+  externalEditInvoice,
+  onClearExternalEdit,
   onSetShowNewModal,
   onClearPrefillJob,
   onCreateInvoice,
+  onUpdateInvoice,
   onAddRecurring,
   onDeleteRecurring,
   onGenerateRecurring,
@@ -98,6 +105,7 @@ export function InvoicesView({
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogData | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBulkPrint, setShowBulkPrint] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [docTypeFilter, setDocTypeFilter] = useState<"all" | UiDocType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -152,12 +160,7 @@ export function InvoicesView({
   }, [prefillJob, state.customers, state.company.state_code, onSetShowNewModal]);
 
   const fyCode = getIndianFinancialYear(new Date());
-  const nextInvoiceNumber = formatInvoiceNumber({
-    branchCode: state.branchCode,
-    deviceCode: state.device.device_code,
-    fyCode,
-    sequence: state.nextInvoiceSeq,
-  });
+  const nextInvoiceNumber = getNextNumberFromState(state, docType);
 
   const totals = useMemo(() => {
     const freight = Math.max(0, Number(freightCharges) || 0);
@@ -205,7 +208,55 @@ export function InvoicesView({
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }
 
+  function populateFormFromInvoice(inv: Invoice, asEdit: boolean) {
+    const extra = state.invoiceExtras[inv.id];
+    const isProf = Boolean(extra?.is_proforma);
+    onClearPrefillJob();
+    setEditingInvoice(asEdit ? inv : null);
+    setDocType(isProf ? "proforma" : inv.doc_type);
+    setCustomerId(inv.customer_id);
+    setPlaceOfSupply(inv.place_of_supply);
+    setNotes(inv.notes ?? "");
+    setAdvanceToApply(asEdit ? String(inv.advance_applied ?? 0) : "0");
+    setDeliveryStatus(asEdit ? inv.delivery_status : "not_delivered");
+    setPoNumber(extra?.po_number ?? "");
+    setPoDate(extra?.po_date ?? "");
+    setVehicleNo(extra?.vehicle_no ?? "");
+    setTransportName(extra?.transport_name ?? "");
+    setFreightCharges(String(extra?.freight_charges ?? 0));
+    setIsRcm(Boolean(extra?.is_rcm));
+    setIsLutExport(Boolean(extra?.is_lut_export));
+    const filteredItems =
+      extra?.freight_charges && extra.freight_charges > 0
+        ? inv.items.filter((it) => it.description !== "Freight & Packing Charges")
+        : inv.items;
+    setLines(
+      (filteredItems.length > 0 ? filteredItems : inv.items).map((it, idx) => ({
+        id: newUuid(),
+        jobId: it.job_id,
+        description: it.description,
+        hsnSacCode: it.hsn_sac_code,
+        unit: it.unit,
+        quantity: String(it.quantity),
+        unitPrice: String(it.unit_price),
+        discountPercent: String(extra?.line_discount_pcts?.[idx] ?? 0),
+        discountAmount: String(it.discount_amount),
+        gstRatePercent: String(it.gst_rate_percent),
+      })),
+    );
+    onSetShowNewModal(true);
+  }
+
+  useEffect(() => {
+    if (externalEditInvoice) {
+      populateFormFromInvoice(externalEditInvoice, true);
+      onClearExternalEdit?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalEditInvoice]);
+
   function closeModal() {
+    setEditingInvoice(null);
     onSetShowNewModal(false);
     onClearPrefillJob();
   }
@@ -245,7 +296,7 @@ export function InvoicesView({
       items: calcInput,
     });
 
-    const invoiceId = newUuid();
+    const invoiceId = editingInvoice ? editingInvoice.id : newUuid();
     const now = new Date().toISOString();
 
     const items: InvoiceItem[] = validLines.map((line, idx) => {
@@ -295,17 +346,17 @@ export function InvoicesView({
     const invoice: Invoice = {
       id: invoiceId,
       company_id: state.company.id,
-      branch_id: state.device.branch_id,
-      device_id: state.device.id,
+      branch_id: editingInvoice ? editingInvoice.branch_id : state.device.branch_id,
+      device_id: editingInvoice ? editingInvoice.device_id : state.device.id,
       customer_id: customer.id,
       doc_type: isProforma ? "delivery_challan" : docType,
-      status: isProforma ? "draft" : "finalized",
-      fy_code: fyCode,
-      invoice_number: nextInvoiceNumber,
-      invoice_date: now,
+      status: isProforma ? "draft" : editingInvoice ? editingInvoice.status : "finalized",
+      fy_code: editingInvoice ? editingInvoice.fy_code : fyCode,
+      invoice_number: editingInvoice ? editingInvoice.invoice_number : nextInvoiceNumber,
+      invoice_date: editingInvoice ? editingInvoice.invoice_date : now,
       place_of_supply: placeOfSupply,
       customer_gstin_snapshot: customer.gstin,
-      reference_invoice_id: prefillRefInvoiceId ?? null,
+      reference_invoice_id: editingInvoice ? editingInvoice.reference_invoice_id : prefillRefInvoiceId ?? null,
       taxable_amount: finalTotals.taxableAmount,
       cgst_amount: finalTotals.cgstAmount,
       sgst_amount: finalTotals.sgstAmount,
@@ -314,17 +365,21 @@ export function InvoicesView({
       total_amount: finalTotals.grandTotal,
       advance_applied: Math.max(
         0,
-        Math.min(availableAdvance, finalTotals.grandTotal, Number(advanceToApply) || 0),
+        Math.min(
+          editingInvoice ? Math.max(availableAdvance, editingInvoice.advance_applied ?? 0) : availableAdvance,
+          finalTotals.grandTotal,
+          Number(advanceToApply) || 0,
+        ),
       ),
       delivery_status: deliveryStatus,
-      pdf_storage_key: null,
+      pdf_storage_key: editingInvoice ? editingInvoice.pdf_storage_key : null,
       notes: notes.trim() || null,
-      created_by_user_id: DEMO_IDS.userId,
-      created_at: now,
+      created_by_user_id: editingInvoice ? editingInvoice.created_by_user_id : DEMO_IDS.userId,
+      created_at: editingInvoice ? editingInvoice.created_at : now,
       updated_at: now,
       is_deleted: false,
       deleted_at: null,
-      server_seq: null,
+      server_seq: editingInvoice ? editingInvoice.server_seq : null,
       sync_status: "pending",
       items,
     };
@@ -345,7 +400,12 @@ export function InvoicesView({
       is_proforma: isProforma || undefined,
       line_discount_pcts: Object.keys(lineDiscountPcts).length > 0 ? lineDiscountPcts : undefined,
     };
-    onCreateInvoice(invoice, extra);
+    if (editingInvoice) {
+      onUpdateInvoice(invoice, extra);
+    } else {
+      onCreateInvoice(invoice, extra);
+    }
+    setEditingInvoice(null);
     setLines([emptyLine()]);
     setAdvanceToApply("0");
     setDeliveryStatus("not_delivered");
@@ -458,7 +518,7 @@ export function InvoicesView({
           <div>
             <h2>GST Invoices, Delivery Challans & Credit Notes</h2>
             <div style={{ fontSize: 12.5, color: "var(--text-subtle)", marginTop: 2 }}>
-              Offline-safe series: <span className="mono">{state.branchCode}/{state.device.device_code}/{fyCode.replace("-", "")}/XXXX</span> (auto CGST/SGST vs. IGST)
+              Offline-safe separate series per document type • Next Bill / Invoice No.: <span className="mono">{nextInvoiceNumber}</span> ({nextInvoiceNumber.length}/16 chars)
             </div>
           </div>
           <div className="toolbar">
@@ -611,33 +671,20 @@ export function InvoicesView({
                         <button className="btn btn-sm" onClick={() => onViewInvoice(inv.id)}>
                           <Eye size={14} /> View
                         </button>
+                        {inv.status !== "cancelled" && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            title="Edit invoice (keeps bill number)"
+                            onClick={() => populateFormFromInvoice(inv, true)}
+                          >
+                            <Pencil size={13} /> Edit
+                          </button>
+                        )}
                         <button
                           className="btn btn-sm"
                           title="Duplicate / Repeat Bill with next invoice number"
-                          onClick={() => {
-                            onClearPrefillJob();
-                            setDocType(isProf ? "proforma" : inv.doc_type);
-                            setCustomerId(inv.customer_id);
-                            setPlaceOfSupply(inv.place_of_supply);
-                            setNotes(inv.notes ?? "");
-                            setAdvanceToApply("0");
-                            setDeliveryStatus("not_delivered");
-                            setLines(
-                              inv.items.map((it, idx) => ({
-                                id: newUuid(),
-                                jobId: it.job_id,
-                                description: it.description,
-                                hsnSacCode: it.hsn_sac_code,
-                                unit: it.unit,
-                                quantity: String(it.quantity),
-                                unitPrice: String(it.unit_price),
-                                discountPercent: String(state.invoiceExtras[inv.id]?.line_discount_pcts?.[idx] ?? 0),
-                                discountAmount: String(it.discount_amount),
-                                gstRatePercent: String(it.gst_rate_percent),
-                              })),
-                            );
-                            onSetShowNewModal(true);
-                          }}
+                          onClick={() => populateFormFromInvoice(inv, false)}
                         >
                           <Copy size={13} /> Repeat
                         </button>
@@ -657,13 +704,14 @@ export function InvoicesView({
       </div>
 
       {showNewModal && (
-        <div className="modal-backdrop">
-          <form className="modal wide" onSubmit={handleSubmit}>
+        <div className="modal-backdrop" onClick={closeModal}>
+          <form className="modal wide" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
             <div className="modal-header">
               <div>
-                <h3>New GST Tax Invoice</h3>
+                <h3>{editingInvoice ? `Edit ${editingInvoice.doc_type.replace("_", " ").toUpperCase()}` : "New GST Tax Invoice"}</h3>
                 <div style={{ fontSize: 12, color: "var(--text-subtle)" }}>
-                  Number assigned: <span className="mono">{nextInvoiceNumber}</span>
+                  Bill / Invoice No.: <span className="mono">{editingInvoice ? editingInvoice.invoice_number : nextInvoiceNumber}</span>
+                  {editingInvoice && <span style={{ marginLeft: 8, color: "var(--primary)", fontWeight: 600 }}>(number preserved)</span>}
                 </div>
               </div>
               <button type="button" className="btn btn-sm" onClick={closeModal}>
@@ -739,7 +787,7 @@ export function InvoicesView({
                       <th style={{ width: 85 }}>Qty</th>
                       <th style={{ width: 105 }}>Rate (₹)</th>
                       <th style={{ width: 92 }}>Disc (%)</th>
-                      <th style={{ width: 85 }}>GST %</th>
+                      <th style={{ width: 98 }}>GST %</th>
                       <th className="num" style={{ width: 110 }}>Total</th>
                       <th style={{ width: 42 }}></th>
                     </tr>
@@ -748,30 +796,58 @@ export function InvoicesView({
                     {lines.map((line, idx) => (
                       <tr key={line.id}>
                         <td>
-                          {state.rateCard.length > 0 && (
+                          {(state.rateCard.length > 0 || state.autoPress.parts.length > 0) && (
                             <select
                               className="select"
                               style={{ padding: "4px 7px", fontSize: 11.5, marginBottom: 5 }}
                               defaultValue=""
                               onChange={(e) => {
-                                const preset = state.rateCard.find((r) => r.id === e.target.value);
-                                if (!preset) return;
-                                updateLine(line.id, {
-                                  description: preset.name,
-                                  hsnSacCode: preset.hsn_sac_code,
-                                  unit: preset.unit,
-                                  unitPrice: String(preset.default_rate),
-                                  gstRatePercent: String(preset.gst_rate_percent),
-                                });
+                                const val = e.target.value;
+                                if (val.startsWith("ap:")) {
+                                  const part = state.autoPress.parts.find((p) => p.id === val.slice(3));
+                                  if (part) {
+                                    updateLine(line.id, {
+                                      description: part.part_name,
+                                      hsnSacCode: part.hsn_sac_code,
+                                      unit: "PCS",
+                                      unitPrice: String(part.rate),
+                                      gstRatePercent: String(part.gst_rate_percent),
+                                    });
+                                  }
+                                } else {
+                                  const preset = state.rateCard.find((r) => r.id === val);
+                                  if (preset) {
+                                    updateLine(line.id, {
+                                      description: preset.name,
+                                      hsnSacCode: preset.hsn_sac_code,
+                                      unit: preset.unit,
+                                      unitPrice: String(preset.default_rate),
+                                      gstRatePercent: String(preset.gst_rate_percent),
+                                    });
+                                  }
+                                }
                                 e.target.value = "";
                               }}
                             >
-                              <option value="">⚡ Pick from Rate Card...</option>
-                              {state.rateCard.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                  {r.name} — ₹{r.default_rate} ({r.gst_rate_percent}%)
-                                </option>
-                              ))}
+                              <option value="">⚡ Pick Rate Card / Auto Press Part...</option>
+                              {state.autoPress.parts.length > 0 && (
+                                <optgroup label="Auto Press Part Master (Contract Rates)">
+                                  {state.autoPress.parts.map((p) => (
+                                    <option key={`ap-${p.id}`} value={`ap:${p.id}`}>
+                                      {p.part_no} — {p.part_name} — ₹{p.rate.toFixed(2)} ({p.gst_rate_percent}%)
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
+                              {state.rateCard.length > 0 && (
+                                <optgroup label="Print / General Rate Card">
+                                  {state.rateCard.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                      {r.name} — ₹{r.default_rate} ({r.gst_rate_percent}%)
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
                             </select>
                           )}
                           <input
@@ -833,18 +909,11 @@ export function InvoicesView({
                             </div>
                           )}
                         </td>
-                        <td>
-                          <select
-                            className="select"
+                        <td style={{ minWidth: 98 }}>
+                          <GstRateInput
                             value={line.gstRatePercent}
-                            onChange={(e) => updateLine(line.id, { gstRatePercent: e.target.value })}
-                          >
-                            {STANDARD_GST_RATES.map((r) => (
-                              <option key={r} value={String(r)}>
-                                {r}%
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => updateLine(line.id, { gstRatePercent: val })}
+                          />
                         </td>
                         <td className="num">
                           <strong>{formatInr(totals.lines[idx]?.lineTotal ?? 0)}</strong>
@@ -1003,15 +1072,15 @@ export function InvoicesView({
                 Cancel
               </button>
               <button type="submit" className="btn btn-primary">
-                Finalize & Save Invoice
+                {editingInvoice ? "Update Invoice" : "Finalize & Save Invoice"}
               </button>
             </div>
           </form>
         </div>
       )}
       {showRecurringModal && (
-        <div className="modal-backdrop">
-          <div className="modal wide">
+        <div className="modal-backdrop" onClick={() => setShowRecurringModal(false)}>
+          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3>{tr(state.language, "btn_recurring")} (Monthly Retainers)</h3>
               <button type="button" className="btn btn-sm" onClick={() => setShowRecurringModal(false)}><X size={15} /></button>
@@ -1049,7 +1118,7 @@ export function InvoicesView({
                   <div style={{ display: "flex", gap: 4 }}>
                     <input className="input" style={{ width: 64 }} type="number" min="1" value={recQty} onChange={(e) => setRecQty(e.target.value)} />
                     <input className="input" style={{ width: 88 }} type="number" min="0" value={recRate} onChange={(e) => setRecRate(e.target.value)} />
-                    <select className="select" style={{ width: 68 }} value={recGst} onChange={(e) => setRecGst(e.target.value)}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option></select>
+                    <GstRateInput value={recGst} onChange={setRecGst} style={{ width: 88 }} />
                   </div>
                 </div>
                 <div className="field"><label>HSN</label><input className="input mono" value={recHsn} onChange={(e) => setRecHsn(e.target.value)} /></div>
