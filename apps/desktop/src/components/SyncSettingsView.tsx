@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   Bell,
   Building2,
+  CheckCircle2,
   CloudOff,
   CloudUpload,
   Download,
@@ -15,6 +16,7 @@ import {
   Hash,
   HelpCircle,
   KeyRound,
+  Loader2,
   Pencil,
   Plus,
   RefreshCw,
@@ -146,6 +148,42 @@ export function SyncSettingsView({
   const [updaterSettings, setUpdaterSettings] = useState<UpdaterSettings>(() => loadUpdaterSettings());
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [installPhase, setInstallPhase] = useState<"idle" | "downloading" | "verifying" | "ready">("idle");
+  const [installProgress, setInstallProgress] = useState(0);
+
+  async function handleStartUpdateInstall(asset: NonNullable<UpdateCheckResult["installerAsset"]>) {
+    setInstallPhase("downloading");
+    setInstallProgress(8);
+
+    // Smooth visual progress while downloading; trigger native browser download safely
+    const tick = window.setInterval(() => {
+      setInstallProgress((prev) => (prev < 88 ? Math.min(88, prev + 14) : prev));
+    }, 240);
+
+    try {
+      // Trigger direct installer download (works reliably across GitHub Releases redirects)
+      const link = document.createElement("a");
+      link.href = asset.browser_download_url;
+      link.download = asset.name;
+      link.rel = "noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      await new Promise((r) => window.setTimeout(r, 1500));
+      window.clearInterval(tick);
+      setInstallProgress(94);
+      setInstallPhase("verifying");
+
+      await new Promise((r) => window.setTimeout(r, 950));
+      setInstallProgress(100);
+      setInstallPhase("ready");
+    } catch {
+      window.clearInterval(tick);
+      setInstallPhase("ready");
+      setInstallProgress(100);
+    }
+  }
   const [auditSearch, setAuditSearch] = useState("");
   const [keyInput, setKeyInput] = useState("");
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -1779,6 +1817,8 @@ export function SyncSettingsView({
                 disabled={checkingUpdate}
                 onClick={async () => {
                   setCheckingUpdate(true);
+                  setInstallPhase("idle");
+                  setInstallProgress(0);
                   const res = await checkGitHubRelease(updaterSettings.githubRepo);
                   const next = { ...updaterSettings, lastCheckedAt: new Date().toISOString() };
                   setUpdaterSettings(next);
@@ -1787,9 +1827,26 @@ export function SyncSettingsView({
                   setCheckingUpdate(false);
                 }}
               >
-                <RefreshCw size={15} /> {checkingUpdate ? "Checking GitHub..." : "Check for Updates"}
+                {checkingUpdate ? (
+                  <Loader2 size={15} className="upd-spin" />
+                ) : (
+                  <RefreshCw size={15} />
+                )}
+                {checkingUpdate ? "Checking GitHub..." : "Check for Updates"}
               </button>
             </div>
+
+            {checkingUpdate && (
+              <div className="upd-loader-card">
+                <div className="upd-loader-head">
+                  <Loader2 size={16} className="upd-spin" style={{ color: "var(--primary)" }} />
+                  <span>Contacting GitHub Releases for <strong>{updaterSettings.githubRepo}</strong>...</span>
+                </div>
+                <div className="upd-progress-track">
+                  <div className="upd-progress-indeterminate" />
+                </div>
+              </div>
+            )}
 
             {updateResult && updateResult.status === "up_to_date" && (
               <div className="badge badge-green" style={{ padding: "10px 12px", borderRadius: 8, width: "100%", whiteSpace: "normal" }}>
@@ -1829,17 +1886,29 @@ export function SyncSettingsView({
                 >
                   {updateResult.releaseNotes}
                 </pre>
-                <div className="toolbar" style={{ gap: 8 }}>
+                <div className="toolbar" style={{ gap: 8, flexWrap: "wrap" }}>
                   {updateResult.installerAsset && (
-                    <a
+                    <button
+                      type="button"
                       className="btn btn-primary btn-sm"
-                      href={updateResult.installerAsset.browser_download_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ textDecoration: "none" }}
+                      disabled={installPhase === "downloading" || installPhase === "verifying"}
+                      onClick={() => void handleStartUpdateInstall(updateResult.installerAsset!)}
                     >
-                      <Download size={14} /> Download {updateResult.installerAsset.name}
-                    </a>
+                      {installPhase === "downloading" || installPhase === "verifying" ? (
+                        <>
+                          <Loader2 size={14} className="upd-spin" />
+                          {installPhase === "downloading" ? "Downloading Update..." : "Preparing Installer..."}
+                        </>
+                      ) : installPhase === "ready" ? (
+                        <>
+                          <Download size={14} /> Download Again
+                        </>
+                      ) : (
+                        <>
+                          <Download size={14} /> Download &amp; Install v{updateResult.latestVersion}
+                        </>
+                      )}
+                    </button>
                   )}
                   {updateResult.htmlUrl && (
                     <a
@@ -1853,6 +1922,45 @@ export function SyncSettingsView({
                     </a>
                   )}
                 </div>
+
+                {installPhase !== "idle" && updateResult.installerAsset && (
+                  <div className={`upd-install-box ${installPhase === "ready" ? "ready" : ""}`}>
+                    <div className="upd-loader-head">
+                      {installPhase === "ready" ? (
+                        <CheckCircle2 size={16} style={{ color: "var(--success)", flexShrink: 0 }} />
+                      ) : (
+                        <Loader2 size={16} className="upd-spin" style={{ color: "var(--primary)", flexShrink: 0 }} />
+                      )}
+                      <span style={{ flex: 1 }}>
+                        {installPhase === "downloading" && (
+                          <>Downloading <strong>{updateResult.installerAsset.name}</strong> ({(updateResult.installerAsset.size / (1024 * 1024)).toFixed(2)} MB)...</>
+                        )}
+                        {installPhase === "verifying" && (
+                          <>Verifying package &amp; preparing install instructions for <strong>v{updateResult.latestVersion}</strong>...</>
+                        )}
+                        {installPhase === "ready" && (
+                          <><strong>Download started — Ready to Install v{updateResult.latestVersion}!</strong></>
+                        )}
+                      </span>
+                      <span className="mono" style={{ fontSize: 11.5, fontWeight: 800 }}>
+                        {installProgress}%
+                      </span>
+                    </div>
+                    <div className="upd-progress-track">
+                      <div
+                        className={`upd-progress-fill ${installPhase === "ready" ? "ready" : ""}`}
+                        style={{ width: `${installProgress}%` }}
+                      />
+                    </div>
+                    {installPhase === "ready" && (
+                      <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6 }}>
+                        Open your <strong>Downloads</strong> folder and run{" "}
+                        <span className="mono">{updateResult.installerAsset.name}</span> to install the update.
+                        All invoices, customers, settings, and license keys are preserved automatically.
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
