@@ -19,6 +19,8 @@ import {
   Bell,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
   ClipboardList,
   CloudCog,
   Factory,
@@ -28,6 +30,7 @@ import {
   Moon,
   Package,
   RefreshCw,
+  Search,
   Settings,
   Sun,
   UserCheck,
@@ -39,6 +42,7 @@ import { AutoPressView } from "./components/AutoPressView";
 import { BrandLogo } from "./components/BrandLogo";
 import { CustomersView } from "./components/CustomersView";
 import { DashboardView } from "./components/DashboardView";
+import { GlobalSearchModal } from "./components/GlobalSearchModal";
 import { InventoryExpensesView } from "./components/InventoryExpensesView";
 import { InvoicePrintModal } from "./components/InvoicePrintModal";
 import { InvoicesView } from "./components/InvoicesView";
@@ -180,6 +184,28 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [popup, setPopup] = useState<SuccessPopupData | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("pbp_sidebar_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [sidebarSearch, setSidebarSearch] = useState("");
+  const [financeTreeOpen, setFinanceTreeOpen] = useState(true);
+  const sidebarSearchRef = useRef<HTMLInputElement>(null);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("pbp_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
 
   function showPopup(data: Omit<SuccessPopupData, "id">) {
     if (state.notificationSettings.soundEnabled) playSoftBeep();
@@ -206,6 +232,18 @@ export function App() {
     };
   }, [showNotifMenu]);
   const [showNewJobModal, setShowNewJobModal] = useState(false);
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowGlobalSearch((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
   const [showNewInvoiceModal, setShowNewInvoiceModal] = useState(false);
   const [prefillJob, setPrefillJob] = useState<Job | null>(null);
   const [prefillDocType, setPrefillDocType] = useState<Invoice["doc_type"] | undefined>(undefined);
@@ -2026,57 +2064,220 @@ export function App() {
   const canBill = currentUser.role === "owner" || currentUser.role === "billing_operator";
   const activeSection = allowedSections.includes(section) ? section : allowedSections[0]!;
 
+  const mainNavIds: NavSection[] = ["dashboard", "invoices", "auto_press", "jobs", "customers", "payments", "inventory"];
+  const adminNavIds: NavSection[] = ["accounting", "staff_salary", "sync"];
+  const searchTerm = sidebarSearch.trim().toLowerCase();
+  const matchesNav = (id: NavSection) =>
+    allowedSections.includes(id) &&
+    (!searchTerm || tr(state.language, NAV_KEYS[id]).toLowerCase().includes(searchTerm));
+  const openJobsCount = scopedState.jobs.filter(
+    (j) => !j.is_deleted && !["delivered", "cancelled"].includes(j.status),
+  ).length;
+  const userInitial = (currentUser.full_name.trim()[0] || "U").toUpperCase();
+
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <BrandLogo size={40} />
-          <div>
-            <div className="brand-title">PrintBill Pro</div>
-            <div className="brand-sub">Press GST Billing SaaS</div>
-          </div>
-        </div>
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      <div className="sidebar-slot">
+        <aside className={`sidebar ${sidebarCollapsed ? "collapsed" : ""}`}>
+          <div className="sidebar-aura" aria-hidden="true" />
 
-        <nav className="nav-list">
-          {NAV_ITEMS.filter((item) => allowedSections.includes(item.id)).map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`nav-item ${activeSection === item.id ? "active" : ""}`}
-                onClick={() => setSection(item.id)}
-              >
-                <Icon size={18} />
-                <span>{tr(state.language, NAV_KEYS[item.id])}</span>
-                {item.id === "sync" && pendingCount > 0 && (
-                  <span className="nav-badge">{pendingCount}</span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-footer">
-          <strong>{currentUser.full_name}</strong>
-          <div style={{ marginBottom: 8 }}>
-            {ROLE_LABELS[currentUser.role]} •{" "}
-            <span style={{ color: "#38bdf8", fontWeight: 700 }}>
-              {state.license.plan.toUpperCase()}
-            </span>
-          </div>
           <button
             type="button"
-            className="btn btn-sm"
-            style={{ width: "100%", background: "#1e293b", color: "#f8fafc", borderColor: "#334155" }}
-            onClick={handleLogout}
+            className="sidebar-toggle-btn"
+            onClick={toggleSidebar}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            <LogOut size={14} /> {tr(state.language, "logout")}
+            <ChevronLeft size={14} strokeWidth={2.6} />
           </button>
-        </div>
-      </aside>
+
+          <div className="sidebar-content">
+            <div className="brand">
+              <BrandLogo size={38} />
+              <div className="brand-text">
+                <div className="brand-title">PrintBill Pro</div>
+                <div className="brand-sub">Press GST Billing SaaS</div>
+              </div>
+            </div>
+
+            <div
+              className="sidebar-search"
+              onClick={() => setShowGlobalSearch(true)}
+              title="Quick Search (Ctrl+K / ⌘K)"
+            >
+              <Search size={15} style={{ color: "rgba(226,232,240,0.7)", flexShrink: 0 }} />
+              <input
+                ref={sidebarSearchRef}
+                type="text"
+                placeholder="Search tools..."
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+              />
+              {sidebarSearch ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setSidebarSearch(""); }}
+                  style={{ border: 0, background: "transparent", color: "#cbd5e1", cursor: "pointer", fontSize: 12, padding: 0 }}
+                >
+                  ×
+                </button>
+              ) : (
+                <span className="sidebar-search-kbd">⌘K</span>
+              )}
+            </div>
+
+            <nav className="nav-list">
+              <div className="nav-section-label">Main</div>
+              <div className="nav-divider" />
+
+              {NAV_ITEMS.filter((item) => mainNavIds.includes(item.id) && matchesNav(item.id)).map((item) => {
+                const Icon = item.icon;
+                const badgeCount = item.id === "jobs" ? openJobsCount : 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`nav-item ${activeSection === item.id ? "active" : ""}`}
+                    onClick={() => setSection(item.id)}
+                    title={tr(state.language, NAV_KEYS[item.id])}
+                  >
+                    <Icon size={18} />
+                    <span className="nav-label">{tr(state.language, NAV_KEYS[item.id])}</span>
+                    {badgeCount > 0 && <span className="nav-badge subtle">{badgeCount}</span>}
+                    {badgeCount > 0 && <span className="nav-dot" />}
+                  </button>
+                );
+              })}
+
+              <div className="nav-divider" />
+              <div className="nav-section-label">Workspace</div>
+
+              {isAdmin && (
+                <>
+                  {!sidebarCollapsed && !searchTerm ? (
+                    <>
+                      <button
+                        type="button"
+                        className={`nav-item ${adminNavIds.includes(activeSection) ? "active" : ""}`}
+                        onClick={() => setFinanceTreeOpen((o) => !o)}
+                        title="Finance & Admin"
+                      >
+                        <BookOpen size={18} />
+                        <span className="nav-label">Finance & Admin</span>
+                        <ChevronDown
+                          size={15}
+                          className={`nav-chevron ${financeTreeOpen ? "open" : ""}`}
+                        />
+                      </button>
+                      <div className={`nav-accordion ${financeTreeOpen ? "open" : ""}`}>
+                        <div className="nav-accordion-inner">
+                          {[
+                            { id: "accounting" as NavSection, color: "#a3e635" },
+                            { id: "staff_salary" as NavSection, color: "#fb923c" },
+                            { id: "sync" as NavSection, color: "#818cf8" },
+                          ]
+                            .filter((sub) => allowedSections.includes(sub.id))
+                            .map((sub) => (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                className={`nav-sub-item ${activeSection === sub.id ? "active" : ""}`}
+                                onClick={() => setSection(sub.id)}
+                              >
+                                <span className="nav-sub-dot" style={{ background: sub.color }} />
+                                <span>{tr(state.language, NAV_KEYS[sub.id])}</span>
+                                {sub.id === "sync" && pendingCount > 0 && (
+                                  <span className="nav-badge" style={{ marginLeft: "auto" }}>{pendingCount}</span>
+                                )}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    NAV_ITEMS.filter((item) => adminNavIds.includes(item.id) && matchesNav(item.id)).map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`nav-item ${activeSection === item.id ? "active" : ""}`}
+                          onClick={() => setSection(item.id)}
+                          title={tr(state.language, NAV_KEYS[item.id])}
+                        >
+                          <Icon size={18} />
+                          <span className="nav-label">{tr(state.language, NAV_KEYS[item.id])}</span>
+                          {item.id === "sync" && pendingCount > 0 && (
+                            <span className="nav-badge">{pendingCount}</span>
+                          )}
+                          {item.id === "sync" && pendingCount > 0 && <span className="nav-dot" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </>
+              )}
+            </nav>
+
+            <div className="nav-divider" />
+            <button
+              type="button"
+              className="sidebar-theme-row"
+              onClick={() =>
+                setState((prev) => ({
+                  ...prev,
+                  theme: prev.theme === "dark" ? "light" : "dark",
+                }))
+              }
+              title={state.theme === "dark" ? "Switch to Light Mode" : "Switch to Night Mode"}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                {state.theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+                <span className="sidebar-theme-label">Night mode</span>
+              </span>
+              <span className={`glass-switch ${state.theme === "dark" ? "on" : ""}`}>
+                <span className="glass-switch-thumb" />
+              </span>
+            </button>
+
+            <div className="sidebar-footer">
+              <div className="sidebar-profile">
+                <div className="sidebar-avatar" title={currentUser.full_name}>
+                  {userInitial}
+                  <span className="sidebar-avatar-dot" />
+                </div>
+                <div className="sidebar-profile-meta" style={{ minWidth: 0, flex: 1 }}>
+                  <strong>{currentUser.full_name}</strong>
+                  <div style={{ fontSize: 11 }}>
+                    {ROLE_LABELS[currentUser.role]} •{" "}
+                    <span style={{ color: "#a3e635", fontWeight: 700 }}>
+                      {state.license.plan.toUpperCase()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm sidebar-logout-btn"
+                style={{
+                  width: "100%",
+                  background: "rgba(255,255,255,0.08)",
+                  color: "#f8fafc",
+                  borderColor: "rgba(255,255,255,0.14)",
+                }}
+                onClick={handleLogout}
+                title={tr(state.language, "logout")}
+              >
+                <LogOut size={14} />
+                <span className="sidebar-logout-label">{tr(state.language, "logout")}</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
 
       <div className="main-col">
+        <div className="topbar-sticky-wrap">
         <header className="topbar">
           <div className="topbar-title">
             <h1>{tr(state.language, TITLE_KEYS[activeSection].title)}</h1>
@@ -2121,35 +2322,19 @@ export function App() {
 
             <button
               type="button"
-              className={`sync-pill ${syncClass}`}
-              onClick={() => {
-                if (isAdmin) setSection("sync");
-              }}
-              title={isAdmin ? "Open Sync & Offline Controls" : "Sync Status"}
-            >
-              <span className="dot" />
-              {syncLabel}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+              className={`sync-pill sync-combined ${syncClass}`}
               disabled={isSyncing}
               onClick={handleSyncNow}
+              title="Click to sync now"
             >
-              <RefreshCw size={14} className={isSyncing ? "spin" : ""} />{" "}
-              {isSyncing ? tr(state.language, "syncing") : tr(state.language, "sync_now")}
+              <span className="dot" />
+              <span>{isSyncing ? tr(state.language, "syncing") : syncLabel}</span>
+              <span className="sync-combined-sep" aria-hidden="true" />
+              <RefreshCw size={13} className={isSyncing ? "spin sync-combined-icon" : "sync-combined-icon"} />
             </button>
 
             <span className="topbar-divider" aria-hidden="true" />
 
-            <button
-              type="button"
-              className="btn notif-bell-btn"
-              title={state.theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              onClick={handleToggleTheme}
-            >
-              {state.theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
             <div className="notif-wrap" ref={notifWrapRef}>
               <button
                 type="button"
@@ -2225,12 +2410,15 @@ export function App() {
             </div>
           </div>
         </header>
+        </div>
 
         <main className="content">
           <div key={activeSection} className="view-enter">
           {activeSection === "dashboard" && (
             <DashboardView
               state={scopedState}
+              currentUserId={currentUser.id}
+              currentUserRole={currentUser.role}
               onNavigate={setSection}
               onOpenNewInvoice={() => {
                 setPrefillJob(null);
@@ -2242,6 +2430,20 @@ export function App() {
                 setShowNewJobModal(true);
               }}
               onViewInvoice={(id) => setPreviewInvoiceId(id)}
+              onUpdateDashboards={(dashboards) =>
+                setState((prev) => ({ ...prev, customDashboards: dashboards }))
+              }
+              onSetDefaultDashboard={(dashboardId) => {
+                setState((prev) => ({
+                  ...prev,
+                  defaultDashboardByUser: {
+                    ...prev.defaultDashboardByUser,
+                    [currentUser.id]: dashboardId,
+                  },
+                }));
+                setToast("Default dashboard updated.");
+              }}
+              onNotify={(msg) => setToast(msg)}
             />
           )}
 
@@ -2427,6 +2629,15 @@ export function App() {
           </div>
         </main>
       </div>
+
+      <GlobalSearchModal
+        open={showGlobalSearch}
+        state={scopedState}
+        allowedSections={allowedSections}
+        onClose={() => setShowGlobalSearch(false)}
+        onNavigate={setSection}
+        onViewInvoice={(id) => setPreviewInvoiceId(id)}
+      />
 
       {previewInvoice && (
         <InvoicePrintModal

@@ -5,6 +5,7 @@ import {
   getIndianFinancialYear,
 } from "@press-billing/core";
 import { createAutoPressSeed } from "./autoPressSeed";
+import { createDefaultDashboards } from "./dashboardLayouts";
 import { createDefaultDocumentSeries } from "./numbering";
 import type { LocalState } from "./types";
 
@@ -982,6 +983,8 @@ export function createSeedState(): LocalState {
         details: "Recorded ₹1,000.00 advance from Narmada Foods & Sweets (JOB-2627-00003)",
       },
     ],
+    customDashboards: createDefaultDashboards(),
+    defaultDashboardByUser: {},
     autoPress: createAutoPressSeed(c1),
   };
 }

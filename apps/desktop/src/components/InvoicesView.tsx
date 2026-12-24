@@ -10,6 +10,7 @@ import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { GstRateInput } from "./GstRateInput";
 import { InvoiceBulkPrintModal } from "./InvoicePrintModal";
 import { SearchInput } from "./SearchInput";
+import { getPageSlice, loadSavedPageSize, TablePagination } from "./TablePagination";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, getStateName, newUuid, STATE_OPTIONS } from "../store/format";
 import { getCustomerAdvanceAvailable, getDeliveryMeta } from "../store/helpers";
@@ -110,6 +111,39 @@ export function InvoicesView({
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [datePreset, setDatePreset] = useState<"all" | "today" | "month" | "fy">("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(() => loadSavedPageSize(50));
+  const [sortBy, setSortBy] = useState<"date" | "number" | "customer" | "total">("date");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  function toggleInvSort(col: "date" | "number" | "customer" | "total") {
+    if (sortBy === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortBy(col); setSortDir(col === "number" || col === "customer" ? "asc" : "desc"); }
+  }
+  const sortArrow = (col: "date" | "number" | "customer" | "total") =>
+    sortBy === col ? (sortDir === "asc" ? " ▲" : " ▼") : "";
+
+  function applyDatePreset(preset: "all" | "today" | "month" | "fy") {
+    setDatePreset(preset);
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const todayIso = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    if (preset === "all") {
+      setDateFrom("");
+      setDateTo("");
+    } else if (preset === "today") {
+      setDateFrom(todayIso);
+      setDateTo(todayIso);
+    } else if (preset === "month") {
+      setDateFrom(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`);
+      setDateTo(todayIso);
+    } else {
+      const fyYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+      setDateFrom(`${fyYear}-04-01`);
+      setDateTo(todayIso);
+    }
+  }
   const [docType, setDocType] = useState<UiDocType>("tax_invoice");
   const [customerId, setCustomerId] = useState(state.customers[0]?.id ?? "");
   const [placeOfSupply, setPlaceOfSupply] = useState(
@@ -492,24 +526,43 @@ export function InvoicesView({
     return map;
   }, [state.invoices, state.payments, state.invoiceExtras]);
 
-  const filteredInvoices = state.invoices.filter((i) => {
-    const isProf = Boolean(state.invoiceExtras[i.id]?.is_proforma);
-    if (docTypeFilter === "proforma") {
-      if (!isProf) return false;
-    } else if (docTypeFilter !== "all") {
-      if (isProf || i.doc_type !== docTypeFilter) return false;
-    }
-    const custName = customerMap.get(i.customer_id)?.name ?? "";
-    const q = searchQuery.trim().toLowerCase();
-    if (q && !i.invoice_number.toLowerCase().includes(q) && !custName.toLowerCase().includes(q) && !(i.customer_gstin_snapshot ?? "").toLowerCase().includes(q)) return false;
-    const d = i.invoice_date.slice(0, 10);
-    if (dateFrom && d < dateFrom) return false;
-    if (dateTo && d > dateTo) return false;
-    return true;
-  });
+  const filteredInvoices = state.invoices
+    .filter((i) => {
+      const isProf = Boolean(state.invoiceExtras[i.id]?.is_proforma);
+      if (docTypeFilter === "proforma") {
+        if (!isProf) return false;
+      } else if (docTypeFilter !== "all") {
+        if (isProf || i.doc_type !== docTypeFilter) return false;
+      }
+      const custName = customerMap.get(i.customer_id)?.name ?? "";
+      const q = searchQuery.trim().toLowerCase();
+      if (q && !i.invoice_number.toLowerCase().includes(q) && !custName.toLowerCase().includes(q) && !(i.customer_gstin_snapshot ?? "").toLowerCase().includes(q)) return false;
+      const d = i.invoice_date.slice(0, 10);
+      if (dateFrom && d < dateFrom) return false;
+      if (dateTo && d > dateTo) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const mul = sortDir === "asc" ? 1 : -1;
+      if (sortBy === "total") return (a.total_amount - b.total_amount) * mul;
+      if (sortBy === "number") return a.invoice_number.localeCompare(b.invoice_number) * mul;
+      if (sortBy === "customer") {
+        return (customerMap.get(a.customer_id)?.name ?? "").localeCompare(customerMap.get(b.customer_id)?.name ?? "") * mul;
+      }
+      return a.invoice_date.localeCompare(b.invoice_date) * mul;
+    });
 
-  const allVisibleSelected =
-    filteredInvoices.length > 0 && filteredInvoices.every((i) => selectedIds.includes(i.id));
+  useEffect(() => {
+    setPage(1);
+  }, [docTypeFilter, searchQuery, dateFrom, dateTo, pageSize]);
+
+  const { safePage, pageItems: paginatedInvoices } = useMemo(
+    () => getPageSlice(filteredInvoices, page, pageSize),
+    [filteredInvoices, page, pageSize],
+  );
+
+  const allPageSelected =
+    paginatedInvoices.length > 0 && paginatedInvoices.every((i) => selectedIds.includes(i.id));
 
   return (
     <>
@@ -560,48 +613,108 @@ export function InvoicesView({
           </div>
         </div>
 
-        <div className="toolbar" style={{ marginBottom: 14 }}>
+        <div className="toolbar" style={{ marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
           <SearchInput
             value={searchQuery}
             onChange={setSearchQuery}
             placeholder="Search invoice #, party, GSTIN..."
-            maxWidth={290}
+            maxWidth={270}
           />
-          <input className="input" type="date" style={{ width: 150, padding: "6px 8px" }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="From date" />
-          <input className="input" type="date" style={{ width: 150, padding: "6px 8px" }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="To date" />
+          <div className="date-chip-row" role="group" aria-label="Quick date filter">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "today", label: "Today" },
+                { id: "month", label: "This Month" },
+                { id: "fy", label: "This FY" },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                className={`date-chip ${datePreset === chip.id ? "active" : ""}`}
+                onClick={() => applyDatePreset(chip.id)}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+          <input
+            className="input"
+            type="date"
+            style={{ width: 142, padding: "6px 8px" }}
+            value={dateFrom}
+            onChange={(e) => {
+              setDateFrom(e.target.value);
+              setDatePreset("all");
+            }}
+            title="From date"
+          />
+          <input
+            className="input"
+            type="date"
+            style={{ width: 142, padding: "6px 8px" }}
+            value={dateTo}
+            onChange={(e) => {
+              setDateTo(e.target.value);
+              setDatePreset("all");
+            }}
+            title="To date"
+          />
           {(searchQuery || dateFrom || dateTo) && (
-            <button type="button" className="btn btn-sm" onClick={() => { setSearchQuery(""); setDateFrom(""); setDateTo(""); }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setSearchQuery("");
+                setDateFrom("");
+                setDateTo("");
+                setDatePreset("all");
+              }}
+            >
               Clear
             </button>
           )}
         </div>
 
-        <div className="table-wrap">
+        <div className="table-wrap scrollable-table">
           <table>
             <thead>
               <tr>
                 <th style={{ width: 34 }}>
                   <input
                     type="checkbox"
-                    aria-label="Select all visible invoices"
-                    checked={allVisibleSelected}
-                    onChange={(e) =>
-                      setSelectedIds(e.target.checked ? filteredInvoices.map((i) => i.id) : [])
-                    }
+                    aria-label="Select all invoices on this page"
+                    checked={allPageSelected}
+                    onChange={(e) => {
+                      const pageIds = paginatedInvoices.map((i) => i.id);
+                      setSelectedIds((prev) =>
+                        e.target.checked
+                          ? Array.from(new Set([...prev, ...pageIds]))
+                          : prev.filter((id) => !pageIds.includes(id)),
+                      );
+                    }}
                   />
                 </th>
-                <th>Doc # / Type</th>
-                <th>Customer</th>
-                <th>Date</th>
+                <th className="sortable-th" onClick={() => toggleInvSort("number")}>Doc # / Type{sortArrow("number")}</th>
+                <th className="sortable-th" onClick={() => toggleInvSort("customer")}>Customer{sortArrow("customer")}</th>
+                <th className="sortable-th" onClick={() => toggleInvSort("date")}>Date{sortArrow("date")}</th>
                 <th className="num">Taxable / GST</th>
-                <th className="num">Total</th>
+                <th className="num sortable-th" onClick={() => toggleInvSort("total")}>Total{sortArrow("total")}</th>
                 <th>Delivery</th>
                 <th>Payment</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              {filteredInvoices.map((inv) => {
+              {paginatedInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: "center", padding: 28, color: "var(--text-subtle)" }}>
+                    No invoices match the current filter.
+                  </td>
+                </tr>
+              ) : (
+              paginatedInvoices.map((inv) => {
                 const cust = customerMap.get(inv.customer_id);
                 const gstTotal = inv.cgst_amount + inv.sgst_amount + inv.igst_amount;
                 const deliveryMeta = getDeliveryMeta(inv.delivery_status);
@@ -697,10 +810,20 @@ export function InvoicesView({
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
+
+        <TablePagination
+          totalItems={filteredInvoices.length}
+          page={safePage}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="invoices"
+        />
       </div>
 
       {showNewModal && (

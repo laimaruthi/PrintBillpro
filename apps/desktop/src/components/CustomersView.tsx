@@ -1,9 +1,10 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { extractStateCodeFromGstin, isValidGstin } from "@press-billing/core";
 import type { Customer } from "@press-billing/schema";
 import { Download, FileText, Pencil, Plus, Printer, Trash2, Upload, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { SearchInput } from "./SearchInput";
+import { getPageSlice, loadSavedPageSize, TablePagination } from "./TablePagination";
 import { downloadCsv, parseCsvRows } from "../store/csv";
 import { formatDate, formatInr, getStateName, newUuid, STATE_OPTIONS } from "../store/format";
 import { tr } from "../store/i18n";
@@ -25,6 +26,17 @@ export function CustomersView({
   onDeleteCustomer,
 }: CustomersViewProps) {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(() => loadSavedPageSize(50));
+  const [sortBy, setSortBy] = useState<"name" | "balance">("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  function toggleCustSort(col: "name" | "balance") {
+    if (sortBy === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortBy(col); setSortDir(col === "name" ? "asc" : "desc"); }
+  }
+  const sortArrow = (col: "name" | "balance") =>
+    sortBy === col ? (sortDir === "asc" ? " ▲" : " ▼") : "";
   const [showModal, setShowModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [statementCustomer, setStatementCustomer] = useState<Customer | null>(null);
@@ -160,16 +172,28 @@ export function CustomersView({
     return customer.opening_balance + billed - paid;
   }
 
-  const filtered = state.customers.filter((c) => {
-    if (c.is_deleted) return false;
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-  return (
-      c.name.toLowerCase().includes(q) ||
-      (c.phone ?? "").toLowerCase().includes(q) ||
-      (c.gstin ?? "").toLowerCase().includes(q)
-    );
-  });
+  const filtered = state.customers
+    .filter((c) => {
+      if (c.is_deleted) return false;
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        (c.phone ?? "").toLowerCase().includes(q) ||
+        (c.gstin ?? "").toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const mul = sortDir === "asc" ? 1 : -1;
+      if (sortBy === "balance") return (getCustomerBalance(a) - getCustomerBalance(b)) * mul;
+      return a.name.localeCompare(b.name) * mul;
+    });
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, pageSize]);
+
+  const { safePage, pageItems: paginatedCustomers } = getPageSlice(filtered, page, pageSize);
 
   function handleDownloadSampleCsv() {
     downloadCsv(
@@ -259,15 +283,15 @@ export function CustomersView({
           </div>
         </div>
 
-        <div className="table-wrap">
+        <div className="table-wrap scrollable-table">
           <table>
             <thead>
               <tr>
-                <th>Party Name</th>
+                <th className="sortable-th" onClick={() => toggleCustSort("name")}>Party Name{sortArrow("name")}</th>
                 <th>GSTIN</th>
                 <th>State</th>
                 <th>Phone</th>
-                <th className="num">Outstanding</th>
+                <th className="num sortable-th" onClick={() => toggleCustSort("balance")}>Outstanding{sortArrow("balance")}</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -279,7 +303,7 @@ export function CustomersView({
                   </td>
                 </tr>
               ) : (
-                filtered.map((cust) => {
+                paginatedCustomers.map((cust) => {
                   const balance = getCustomerBalance(cust);
   return (
                     <tr key={cust.id}>
@@ -343,6 +367,14 @@ export function CustomersView({
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={filtered.length}
+          page={safePage}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="customers"
+        />
       </div>
 
       {statementCustomer && (() => {

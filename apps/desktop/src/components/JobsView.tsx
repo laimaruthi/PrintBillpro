@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   calculateJobPrice,
   formatJobNumber,
@@ -10,6 +10,7 @@ import type { Job } from "@press-billing/schema";
 import { Calculator, Download, FilePlus2, FileText, IndianRupee, MessageCircle, Paperclip, Pencil, Plus, Printer, QrCode, Trash2, Truck, Upload, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { SearchInput } from "./SearchInput";
+import { getPageSlice, loadSavedPageSize, TablePagination } from "./TablePagination";
 import { QRCodeSVG } from "qrcode.react";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
@@ -63,6 +64,12 @@ export function JobsView({
 }: JobsViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | Job["status"]>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(() => loadSavedPageSize(50));
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, statusFilter, pageSize]);
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [costJob, setCostJob] = useState<Job | null>(null);
   const [cPaper, setCPaper] = useState("0");
@@ -346,7 +353,19 @@ export function JobsView({
           </select>
         </div>
 
-        <div className="table-wrap">
+        {(() => {
+          const filteredJobs = state.jobs.filter((j) => {
+            if (j.is_deleted) return false;
+            if (statusFilter !== "all" && j.status !== statusFilter) return false;
+            const q = searchQuery.trim().toLowerCase();
+            if (!q) return true;
+            const custName = customerMap.get(j.customer_id)?.name ?? "";
+            return j.job_number.toLowerCase().includes(q) || j.title.toLowerCase().includes(q) || custName.toLowerCase().includes(q);
+          });
+          const { safePage: safeJobPage, pageItems: paginatedJobs } = getPageSlice(filteredJobs, page, pageSize);
+          return (
+            <>
+        <div className="table-wrap scrollable-table">
           <table>
             <thead>
               <tr>
@@ -361,14 +380,12 @@ export function JobsView({
               </tr>
             </thead>
             <tbody>
-              {state.jobs.filter((j) => {
-                if (j.is_deleted) return false;
-                if (statusFilter !== "all" && j.status !== statusFilter) return false;
-                const q = searchQuery.trim().toLowerCase();
-                if (!q) return true;
-                const custName = customerMap.get(j.customer_id)?.name ?? "";
-                return j.job_number.toLowerCase().includes(q) || j.title.toLowerCase().includes(q) || custName.toLowerCase().includes(q);
-              }).map((job) => {
+              {paginatedJobs.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="empty-state">No jobs match the current filter.</td>
+                </tr>
+              ) : (
+                paginatedJobs.map((job) => {
                 const advPaid = getJobAdvancePaid(state, job.id);
                 const deliveryMeta = getDeliveryMeta(job.delivery_status);
                 const pct = Math.min(100, Math.round((job.delivered_qty / job.quantity) * 100));
@@ -535,10 +552,22 @@ export function JobsView({
                   </td>
                 </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={filteredJobs.length}
+          page={safeJobPage}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="jobs"
+        />
+            </>
+          );
+        })()}
       </div>
 
       {deliveryJob && (

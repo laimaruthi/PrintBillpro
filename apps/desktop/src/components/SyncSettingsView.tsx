@@ -13,6 +13,7 @@ import {
   EyeOff,
   GitBranch,
   Hash,
+  HelpCircle,
   KeyRound,
   Pencil,
   Plus,
@@ -41,6 +42,7 @@ import { playSoftBeep, sendDesktopNotification } from "../store/notifications";
 import { DOC_SERIES_META, previewDocumentNumber } from "../store/numbering";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { DataMigrationPanel } from "./DataMigrationPanel";
+import { HelpGuidePanel } from "./HelpGuidePanel";
 import type { MigrationPreviewResult } from "../store/migration";
 import { downloadJsonBackup, parseJsonBackup } from "../store/storage";
 import {
@@ -139,7 +141,7 @@ export function SyncSettingsView({
 }: SyncSettingsViewProps) {
   const notif = state.notificationSettings;
   const [activeTab, setActiveTab] = useState<
-    "sync" | "company" | "series" | "migration" | "notifications" | "branches" | "staff" | "license" | "updates" | "audit"
+    "sync" | "company" | "series" | "migration" | "notifications" | "branches" | "staff" | "license" | "updates" | "audit" | "help"
   >("sync");
   const [updaterSettings, setUpdaterSettings] = useState<UpdaterSettings>(() => loadUpdaterSettings());
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -282,6 +284,10 @@ export function SyncSettingsView({
           <button type="button" className={`tab ${activeTab === "audit" ? "active" : ""}`} onClick={() => setActiveTab("audit")}>
             <Shield size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
             Audit Log ({state.auditLogs.length})
+          </button>
+          <button type="button" className={`tab ${activeTab === "help" ? "active" : ""}`} onClick={() => setActiveTab("help")}>
+            <HelpCircle size={14} style={{ marginRight: 6, verticalAlign: -2 }} />
+            Help Guide
           </button>
         </div>
       </div>
@@ -1934,6 +1940,8 @@ export function SyncSettingsView({
         </div>
       </div>
       )}
+      {activeTab === "help" && <HelpGuidePanel state={state} />}
+
       {confirmDialog && (
         <ConfirmDialog
           dialog={confirmDialog}

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getIndianFinancialYear } from "@press-billing/core";
 import type { Material } from "@press-billing/schema";
 import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowUp, Download, FileText, Paperclip, Pencil, Plus, Printer, Trash2, Upload, Wallet, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
 import { GstRateInput } from "./GstRateInput";
 import { SearchInput } from "./SearchInput";
+import { getPageSlice, loadSavedPageSize, TablePagination } from "./TablePagination";
 import { downloadCsv, parseCsvRows } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
 import { getNextNumberFromState } from "../store/numbering";
@@ -85,8 +86,14 @@ export function InventoryExpensesView({
   onDeletePurchaseOrder,
 }: InventoryExpensesViewProps) {
   const [subTab, setSubTab] = useState<"inventory" | "expenses" | "vendors" | "po" | "ratecard">("inventory");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(() => loadSavedPageSize(50));
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogData | null>(null);
   const [editingMaterial, setEditingMaterial] = useState<Material | null>(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [subTab, pageSize]);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
   const [statementVendor, setStatementVendor] = useState<Vendor | null>(null);
 
@@ -844,8 +851,17 @@ export function InventoryExpensesView({
               </table>
             </div>
           </div>
-        ) : subTab === "inventory" ? (
-          <div className="table-wrap">
+        ) : subTab === "inventory" ? (() => {
+          const filteredMaterials = state.materials.filter((m) => {
+            if (m.is_deleted) return false;
+            const q = searchQuery.trim().toLowerCase();
+            const sku = (state.materialSkus[m.id] ?? "").toLowerCase();
+            return !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q) || sku.includes(q);
+          });
+          const { safePage: safeMatPage, pageItems: paginatedMaterials } = getPageSlice(filteredMaterials, page, pageSize);
+          return (
+            <>
+          <div className="table-wrap scrollable-table">
             <table>
               <thead>
                 <tr>
@@ -860,14 +876,7 @@ export function InventoryExpensesView({
                 </tr>
               </thead>
               <tbody>
-                {state.materials
-                  .filter((m) => {
-                    if (m.is_deleted) return false;
-                    const q = searchQuery.trim().toLowerCase();
-                    const sku = (state.materialSkus[m.id] ?? "").toLowerCase();
-                    return !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q) || sku.includes(q);
-                  })
-                  .map((m) => {
+                {paginatedMaterials.map((m) => {
                   const isLow = m.stock_qty <= m.reorder_level;
                   const bCode = branches.find((b) => b.id === m.branch_id)?.code ?? "HO";
                   return (
@@ -943,8 +952,29 @@ export function InventoryExpensesView({
               </tbody>
             </table>
           </div>
-        ) : (
-          <div className="table-wrap">
+          <TablePagination
+            totalItems={filteredMaterials.length}
+            page={safeMatPage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="materials"
+          />
+            </>
+          );
+        })() : (() => {
+          const filteredExpenses = state.expenses.filter((exp) => {
+            const q = searchQuery.trim().toLowerCase();
+            if (q && !exp.vendor_name.toLowerCase().includes(q) && !exp.bill_no.toLowerCase().includes(q) && !exp.category.toLowerCase().includes(q)) return false;
+            const d = exp.date.slice(0, 10);
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+          });
+          const { safePage: safeExpPage, pageItems: paginatedExpenses } = getPageSlice(filteredExpenses, page, pageSize);
+          return (
+            <>
+          <div className="table-wrap scrollable-table">
             <table>
               <thead>
                 <tr>
@@ -959,16 +989,7 @@ export function InventoryExpensesView({
                 </tr>
               </thead>
               <tbody>
-                {state.expenses
-                  .filter((exp) => {
-                    const q = searchQuery.trim().toLowerCase();
-                    if (q && !exp.vendor_name.toLowerCase().includes(q) && !exp.bill_no.toLowerCase().includes(q) && !exp.category.toLowerCase().includes(q)) return false;
-                    const d = exp.date.slice(0, 10);
-                    if (dateFrom && d < dateFrom) return false;
-                    if (dateTo && d > dateTo) return false;
-                    return true;
-                  })
-                  .map((exp) => {
+                {paginatedExpenses.map((exp) => {
                   const itc = exp.cgst_amount + exp.sgst_amount + exp.igst_amount;
                   return (
                   <tr key={exp.id}>
@@ -1028,7 +1049,17 @@ export function InventoryExpensesView({
               </tbody>
             </table>
           </div>
-        )}
+          <TablePagination
+            totalItems={filteredExpenses.length}
+            page={safeExpPage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="expenses"
+          />
+            </>
+          );
+        })()}
       </div>
 
       {state.stockTransfers.length > 0 && (

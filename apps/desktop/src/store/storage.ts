@@ -1,3 +1,4 @@
+import { createDefaultDashboards } from "./dashboardLayouts";
 import { createDefaultDocumentSeries } from "./numbering";
 import { createSeedState } from "./seed";
 import type { LocalState } from "./types";
@@ -90,6 +91,28 @@ export function loadLocalState(): LocalState {
       reconciledVoucherIds: parsed.reconciledVoucherIds ?? seed.reconciledVoucherIds,
       jobFiles: parsed.jobFiles ?? seed.jobFiles,
       auditLogs: parsed.auditLogs ?? seed.auditLogs,
+      customDashboards:
+        parsed.customDashboards && parsed.customDashboards.length > 0
+          ? parsed.customDashboards.map((d) => {
+              if (d.id !== "default" || !d.builtin) return d;
+              const invItem = d.items.find((i) => i.id === "tbl_invoices");
+              const jobItem = d.items.find((i) => i.id === "tbl_jobs");
+              if (invItem?.span === 6 && jobItem?.span === 6) {
+                return {
+                  ...d,
+                  items: d.items.map((i) =>
+                    i.id === "tbl_invoices"
+                      ? { ...i, span: 8 as const }
+                      : i.id === "tbl_jobs"
+                        ? { ...i, span: 4 as const }
+                        : i,
+                  ),
+                };
+              }
+              return d;
+            })
+          : createDefaultDashboards(),
+      defaultDashboardByUser: parsed.defaultDashboardByUser ?? {},
       autoPress: parsed.autoPress
         ? {
             parts: parsed.autoPress.parts ?? seed.autoPress.parts,
@@ -192,6 +215,28 @@ export function parseJsonBackup(rawText: string): { ok: true; state: LocalState 
       stockTransfers: parsed.stockTransfers ?? [],
       reconciledVoucherIds: parsed.reconciledVoucherIds ?? [],
       dismissedNotificationIds: parsed.dismissedNotificationIds ?? [],
+      customDashboards:
+        parsed.customDashboards && parsed.customDashboards.length > 0
+          ? parsed.customDashboards.map((d) => {
+              if (d.id !== "default" || !d.builtin) return d;
+              const invItem = d.items.find((i) => i.id === "tbl_invoices");
+              const jobItem = d.items.find((i) => i.id === "tbl_jobs");
+              if (invItem?.span === 6 && jobItem?.span === 6) {
+                return {
+                  ...d,
+                  items: d.items.map((i) =>
+                    i.id === "tbl_invoices"
+                      ? { ...i, span: 8 as const }
+                      : i.id === "tbl_jobs"
+                        ? { ...i, span: 4 as const }
+                        : i,
+                  ),
+                };
+              }
+              return d;
+            })
+          : createDefaultDashboards(),
+      defaultDashboardByUser: parsed.defaultDashboardByUser ?? {},
       autoPress: parsed.autoPress ?? seed.autoPress,
     };
     return { ok: true, state: merged };

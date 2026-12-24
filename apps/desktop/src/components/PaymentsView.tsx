@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { amountInWordsInr } from "@press-billing/core";
 import type { Payment } from "@press-billing/schema";
 import { Copy, Download, MessageCircle, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { ConfirmDialog, type ConfirmDialogData } from "./ConfirmDialog";
+import { ReceivablesAgingCard } from "./ReceivablesAgingCard";
 import { SearchInput } from "./SearchInput";
+import { getPageSlice, loadSavedPageSize, TablePagination } from "./TablePagination";
 import { downloadCsv } from "../store/csv";
 import { formatDate, formatInr, newUuid } from "../store/format";
 import { getCustomerAdvanceAvailable } from "../store/helpers";
@@ -33,6 +35,21 @@ export function PaymentsView({
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(() => loadSavedPageSize(50));
+  const [sortBy, setSortBy] = useState<"date" | "customer" | "amount">("date");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+
+  function togglePaySort(col: "date" | "customer" | "amount") {
+    if (sortBy === col) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortBy(col); setSortDir(col === "customer" ? "asc" : "desc"); }
+  }
+  const sortArrow = (col: "date" | "customer" | "amount") =>
+    sortBy === col ? (sortDir === "asc" ? " ▲" : " ▼") : "";
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, dateFrom, dateTo, pageSize]);
   const [reminderTemplate, setReminderTemplate] = useState(
     "Namaste {customer}, gentle reminder from {company}: your pending balance is {due}. Please pay via UPI: {upi}. Thank you!",
   );
@@ -224,40 +241,50 @@ export function PaymentsView({
             <input className="input" type="date" style={{ width: 145, padding: "6px 8px" }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
             <input className="input" type="date" style={{ width: 145, padding: "6px 8px" }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
-          <div className="table-wrap">
+          {(() => {
+            const filteredPayments = state.payments
+              .filter((p) => {
+                if (p.is_deleted) return false;
+                const name = customerMap.get(p.customer_id)?.name ?? "";
+                const q = searchQuery.trim().toLowerCase();
+                if (q && !name.toLowerCase().includes(q) && !p.mode.toLowerCase().includes(q) && !(p.reference_no ?? "").toLowerCase().includes(q)) return false;
+                const d = p.payment_date.slice(0, 10);
+                if (dateFrom && d < dateFrom) return false;
+                if (dateTo && d > dateTo) return false;
+                return true;
+              })
+              .sort((a, b) => {
+                const mul = sortDir === "asc" ? 1 : -1;
+                if (sortBy === "amount") return (a.amount - b.amount) * mul;
+                if (sortBy === "customer") {
+                  return (customerMap.get(a.customer_id)?.name ?? "").localeCompare(customerMap.get(b.customer_id)?.name ?? "") * mul;
+                }
+                return a.payment_date.localeCompare(b.payment_date) * mul;
+              });
+            const { safePage: safePayPage, pageItems: paginatedPayments } = getPageSlice(filteredPayments, page, pageSize);
+            return (
+              <>
+          <div className="table-wrap scrollable-table">
             <table>
               <thead>
                 <tr>
-                  <th>{tr(state.language, "col_date")}</th>
-                  <th>{tr(state.language, "col_customer")}</th>
+                  <th className="sortable-th" onClick={() => togglePaySort("date")}>{tr(state.language, "col_date")}{sortArrow("date")}</th>
+                  <th className="sortable-th" onClick={() => togglePaySort("customer")}>{tr(state.language, "col_customer")}{sortArrow("customer")}</th>
                   <th>{tr(state.language, "col_type")}</th>
                   <th>{tr(state.language, "col_mode")}</th>
-                  <th className="num">{tr(state.language, "col_amount")}</th>
+                  <th className="num sortable-th" onClick={() => togglePaySort("amount")}>{tr(state.language, "col_amount")}{sortArrow("amount")}</th>
                   <th>{tr(state.language, "col_actions")}</th>
                 </tr>
               </thead>
               <tbody>
-                {(() => {
-                  const filteredPayments = state.payments.filter((p) => {
-                    if (p.is_deleted) return false;
-                    const name = customerMap.get(p.customer_id)?.name ?? "";
-                    const q = searchQuery.trim().toLowerCase();
-                    if (q && !name.toLowerCase().includes(q) && !p.mode.toLowerCase().includes(q) && !(p.reference_no ?? "").toLowerCase().includes(q)) return false;
-                    const d = p.payment_date.slice(0, 10);
-                    if (dateFrom && d < dateFrom) return false;
-                    if (dateTo && d > dateTo) return false;
-                    return true;
-                  });
-                  if (filteredPayments.length === 0) {
-                    return (
-                      <tr>
-                        <td colSpan={6} className="empty-state">
-                          No matching payments found.
-                        </td>
-                      </tr>
-                    );
-                  }
-                  return filteredPayments.map((p) => (
+                {paginatedPayments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="empty-state">
+                      No matching payments found.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedPayments.map((p) => (
                     <tr key={p.id}>
                       <td className="nowrap">
                         <div className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: "var(--primary)" }}>
@@ -339,11 +366,22 @@ export function PaymentsView({
                         </div>
                       </td>
                     </tr>
-                  ));
-                })()}
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          <TablePagination
+            totalItems={filteredPayments.length}
+            page={safePayPage}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="payments"
+          />
+              </>
+            );
+          })()}
         </div>
 
         <div className="card">
@@ -394,6 +432,8 @@ export function PaymentsView({
           </div>
         </div>
       </div>
+
+      <ReceivablesAgingCard state={state} />
 
       <div className="card">
         <div className="card-header">

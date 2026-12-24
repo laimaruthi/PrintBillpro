@@ -352,6 +352,42 @@ export interface DocumentSeriesConfig {
   autoResetFy: boolean;
 }
 
+export type DashboardWidgetId =
+  | "hero"
+  | "kpi_sales"
+  | "kpi_due"
+  | "kpi_jobs"
+  | "kpi_outbox"
+  | "kpi_itc"
+  | "kpi_today_cash"
+  | "kpi_cheques"
+  | "kpi_lowstock"
+  | "chart_7d"
+  | "gst_summary"
+  | "machine_load"
+  | "pay_modes"
+  | "tbl_invoices"
+  | "tbl_jobs"
+  | "tbl_overdue"
+  | "tbl_staff";
+
+export type DashboardWidgetSpan = 3 | 4 | 6 | 8 | 12;
+
+export type DashboardRoleScope = "all" | AppRole;
+
+export interface DashboardWidgetItem {
+  id: DashboardWidgetId;
+  span: DashboardWidgetSpan;
+}
+
+export interface CustomDashboardLayout {
+  id: string;
+  name: string;
+  role: DashboardRoleScope;
+  builtin?: boolean;
+  items: DashboardWidgetItem[];
+}
+
 export interface LocalState {
   company: Company;
   bankDetails: BankDetails;
@@ -405,6 +441,8 @@ export interface LocalState {
   allocations: PaymentAllocation[];
   auditLogs: AuditLogEntry[];
   outbox: LocalOutboxEntry[];
+  customDashboards: CustomDashboardLayout[];
+  defaultDashboardByUser: Record<string, string>;
   autoPress: AutoPressData;
 }
 
